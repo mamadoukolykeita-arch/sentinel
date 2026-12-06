@@ -198,7 +198,7 @@ function localScore(t){var s=0,r=[];
  return{score:s,level:l,decision:l==="Critique"?"block":l==="Suspecte"?"review":"allow",rules_score:s,ml_probability:null,anomaly:false,reasons:r,breakdown:{rules:s,ml:0,anomaly:0},recommendation:l==="Critique"?"Bloquer et contacter le client.":l==="Suspecte"?"Vérification manuelle requise.":"Valider automatiquement."}}
 
 /* ---------- appels API ---------- */
-function api(path,opts){return fetch(path,opts).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()})}
+function api(path,opts){opts=opts||{};var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},3000);opts.signal=ctrl.signal;return fetch(path,opts).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).finally(function(){clearTimeout(to)})}
 function boot(){
  api("/api/health").then(function(h){return api("/api/model").then(function(m){MODEL=m;setOnline(true,m.version)})})
  .catch(function(){setOnline(false,null)});

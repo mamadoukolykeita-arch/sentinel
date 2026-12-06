@@ -16,7 +16,7 @@ COPY train.py ./
 COPY static ./static
 
 # Le modèle est entraîné au build (le binaire .joblib n'est pas versionné).
-RUN python train.py --trees 120 \
+RUN python train.py --trees 100 \
     && find /app -name '__pycache__' -type d -prune -exec rm -rf {} +
 
 RUN useradd --create-home --shell /usr/sbin/nologin sentinel \

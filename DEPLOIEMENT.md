@@ -184,7 +184,7 @@ Logs utiles :
 
 ## Checklist de mise en ligne
 
-- [ ] Dépôt GitHub à jour, CI verte.
+- [ ] Dépôt GitHub à jour, tests locaux verts (`pytest -q`).
 - [ ] `render.yaml` présent à la racine.
 - [ ] Service Render créé, build réussi.
 - [ ] `/api/health` renvoie `status: ok`.

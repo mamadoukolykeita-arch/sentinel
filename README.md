@@ -24,7 +24,7 @@ règles métier auditables + **Random Forest** + **Isolation Forest** (scikit-le
 - **Import CSV** (jusqu'à 5 000 lignes) : scoring en lot, résumé, export des résultats.
 - **Mode démo hors ligne** : si l'API n'est pas joignable, l'interface continue avec les règles locales.
 - **API REST** documentée, versionnée (`/api` et `/api/v1`), validation stricte des entrées.
-- **Tests** (32), **CI GitHub Actions**, **Docker** non-root, **déploiement Render** en un clic.
+- **Tests** (32), **Docker** non-root, **déploiement Render** en un clic.
 
 ## Démarrage rapide
 
@@ -53,6 +53,14 @@ uvicorn app.main:app --reload --port 8000
 ```bash
 pip install -r requirements-dev.txt
 pytest -q
+```
+
+La CI GitHub Actions est prête dans `ci/ci.yml`. Pour l'activer (le jeton GitHub doit avoir le
+scope `workflow`) :
+```bash
+gh auth refresh -s workflow
+mkdir -p .github/workflows && cp ci/ci.yml .github/workflows/ci.yml
+git add .github && git commit -m "Active la CI" && git push
 ```
 
 ## Tester l'application
@@ -145,6 +153,7 @@ static/
   index.html     interface (aucune dépendance externe)
 model/           modèle entraîné (non versionné, reconstruit au build)
 tests/           32 tests (API + règles)
+ci/ci.yml        workflow GitHub Actions prêt à activer
 train.py         entraînement RF + Isolation Forest, métriques, export compressé
 Dockerfile       image de production non-root, entraînement au build
 render.yaml      blueprint Render (plan gratuit)
