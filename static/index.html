@@ -3,339 +3,1060 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Sentinel — Détection des transactions suspectes</title>
-<meta name="description" content="Sentinel : détection en temps réel des transactions financières suspectes (règles métier + Random Forest + Isolation Forest).">
-<meta name="theme-color" content="#0d1430">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%237c83ff'/%3E%3Cpath d='M12 5l5 2v3.5c0 3.2-2.2 5.8-5 7-2.8-1.2-5-3.8-5-7V7z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3Cpath d='M9.7 11.5l1.6 1.6 3-3.2' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>Sentinel — Clients & détection de fraude (Mali)</title>
+<meta name="description" content="Sentinel : gestion des clients, salaires, transactions, dépenses, réalisations et détection de fraude au Mali.">
+<meta name="theme-color" content="#4f46e5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%234f46e5'/%3E%3Cpath d='M12 4l6 2.4v4.2c0 3.8-2.6 7-6 8.4-3.4-1.4-6-4.6-6-8.4V6.4z' fill='none' stroke='%23fff' stroke-width='1.6'/%3E%3Cpath d='M9.4 11.4l1.8 1.8 3.4-3.6' fill='none' stroke='%23fff' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#070b1a;--bg2:#0d1430;--card:rgba(20,28,58,.72);--bd:rgba(130,150,255,.16);--tx:#eef1ff;--mut:#8f9bc4;--pri:#7c83ff;--pri2:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#fb5a6b;--sh:0 10px 40px rgba(0,0,0,.35);color-scheme:dark;box-sizing:border-box}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#eef1fb;--bg2:#ffffff;--card:rgba(255,255,255,.88);--bd:rgba(80,90,180,.16);--tx:#10163a;--mut:#5b6591;--pri:#4f46e5;--pri2:#0891b2;--ok:#059669;--warn:#b45309;--bad:#e11d48;--sh:0 10px 30px rgba(60,70,150,.14);color-scheme:light}}
-:root[data-theme="light"]{--bg:#eef1fb;--bg2:#ffffff;--card:rgba(255,255,255,.88);--bd:rgba(80,90,180,.16);--tx:#10163a;--mut:#5b6591;--pri:#4f46e5;--pri2:#0891b2;--ok:#059669;--warn:#b45309;--bad:#e11d48;--sh:0 10px 30px rgba(60,70,150,.14);color-scheme:light}
-:root[data-theme="dark"]{color-scheme:dark}
-html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
-body{margin:0;min-height:100%;color:var(--tx);font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;background:radial-gradient(900px 500px at 85% -10%,rgba(124,131,255,.25),transparent),radial-gradient(700px 500px at -10% 110%,rgba(34,211,238,.16),transparent),var(--bg);background-attachment:fixed}
-.app{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
-aside{padding:22px 16px;border-right:1px solid var(--bd);position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:6px;background:rgba(0,0,0,.08);backdrop-filter:blur(10px)}
-.brand{display:flex;gap:11px;align-items:center;margin-bottom:22px;padding:0 6px}
-.lg{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--pri),var(--pri2));display:grid;place-items:center;box-shadow:0 6px 22px rgba(124,131,255,.5);flex:none}
-.brand b{font-size:19px;letter-spacing:.3px}.brand small{display:block;color:var(--mut);font-size:11px}
-aside button.nv{display:flex;gap:11px;align-items:center;border:0;background:transparent;color:var(--mut);padding:12px 14px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer;text-align:left;transition:.2s}
-aside button.nv:hover{background:rgba(124,131,255,.1);color:var(--tx)}
-aside button.nv.on{background:linear-gradient(90deg,rgba(124,131,255,.28),rgba(34,211,238,.1));color:var(--tx);box-shadow:inset 3px 0 0 var(--pri)}
-.side-foot{margin-top:auto;font-size:12px;color:var(--mut);padding:10px;border:1px solid var(--bd);border-radius:12px;line-height:1.5}
-.side-foot b{color:var(--tx)}
-main{padding:24px 28px;max-width:1200px;width:100%}
-.top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:22px}
-.top h1{margin:0;font-size:26px}.top p{margin:2px 0 0;color:var(--mut);font-size:14px}
-.sp{margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
-.live{display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;border:1px solid var(--bd);background:var(--card);font-size:13px;font-weight:600}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pl 1.8s infinite}
-.dot.off{background:var(--warn);animation:none}
-@keyframes pl{70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
-.ic{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:12px;padding:8px 12px;cursor:pointer;font:inherit;font-size:13px;font-weight:600}
-.ic:hover{border-color:var(--pri)}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:18px;box-shadow:var(--sh);backdrop-filter:blur(12px)}
-.card h3{margin:0 0 12px;font-size:12px;color:var(--mut);font-weight:700;text-transform:uppercase;letter-spacing:.7px}
-.kg{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:14px}
-.kpi{position:relative;overflow:hidden}.kpi:after{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:var(--g);opacity:.22;filter:blur(8px)}
-.kpi span{color:var(--mut);font-size:13px}.kpi b{display:block;font-size:32px;margin-top:4px;letter-spacing:-.5px}.kpi em{font-style:normal;font-size:12px;color:var(--mut)}
-.g2{display:grid;gap:14px;grid-template-columns:1.6fr 1fr;margin-bottom:14px}.g3{display:grid;gap:14px;grid-template-columns:1.5fr 1fr}
-.tag{padding:3px 11px;border-radius:99px;font-size:12px;font-weight:700;display:inline-block;white-space:nowrap}
-.n{background:rgba(52,211,153,.15);color:var(--ok)}.s{background:rgba(251,191,36,.16);color:var(--warn)}.c{background:rgba(251,90,107,.17);color:var(--bad)}
-.feed{display:flex;flex-direction:column;gap:8px;max-height:370px;overflow:hidden}
-.fi{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:13px;border:1px solid var(--bd);background:rgba(124,131,255,.05);cursor:pointer;animation:in .5s}
-@keyframes in{from{opacity:0;transform:translateY(-14px)}}
-.fi .av{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
-.fi div{min-width:0;flex:1}.fi b{font-size:14px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fi small{color:var(--mut);font-size:12px}
-.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px}
-th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--bd);white-space:nowrap}th{color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.6px}
-tbody tr{cursor:pointer;transition:.15s}tbody tr:hover{background:rgba(124,131,255,.09)}
-.bar{height:6px;width:70px;border-radius:9px;background:var(--bd);display:inline-block;vertical-align:middle;margin-right:8px;overflow:hidden}.bar i{display:block;height:100%}
-input,select{padding:11px 13px;border-radius:12px;border:1px solid var(--bd);background:rgba(124,131,255,.07);color:var(--tx);font:inherit;width:100%}
-select option{color:#111}label{display:block;font-size:12px;color:var(--mut);margin:12px 0 5px;font-weight:600}
-.row{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}.row>*{flex:1;min-width:150px}
-button.p{background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;border:0;border-radius:13px;padding:13px 22px;font:inherit;font-weight:700;cursor:pointer;box-shadow:0 8px 24px rgba(124,131,255,.4);width:100%;margin-top:14px}
-button.p:disabled{opacity:.55;cursor:progress}
-button.a{border:1px solid var(--bd);background:transparent;color:var(--tx);border-radius:10px;padding:7px 13px;cursor:pointer;font:inherit;font-size:13px;font-weight:600;margin-right:6px}
-button.a:hover{border-color:var(--pri)}
-button.ok{background:rgba(52,211,153,.15);color:var(--ok);border-color:transparent}button.bl{background:rgba(251,90,107,.16);color:var(--bad);border-color:transparent}
-.chk{display:flex;gap:10px;align-items:center;margin:11px 0;font-size:14px}.chk input{width:auto}
-.pre{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:6px}
-.pg{display:none}.pg.on{display:block;animation:in .4s}
-#dr{position:fixed;top:0;right:0;bottom:0;width:min(420px,100%);background:var(--bg2);border-left:1px solid var(--bd);padding:calc(24px + env(safe-area-inset-top,0px)) 24px 24px;transform:translateX(105%);transition:.35s;z-index:20;overflow:auto;box-shadow:-20px 0 60px rgba(0,0,0,.4)}
-#dr.on{transform:none}
-#toast{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));right:16px;z-index:30;display:flex;flex-direction:column;gap:8px}
-.ts{background:var(--bg2);border:1px solid var(--bad);color:var(--tx);padding:12px 16px;border-radius:14px;box-shadow:var(--sh);animation:in .4s;font-size:14px;max-width:340px}
-ul{padding-left:20px}li{margin:6px 0}
-.drop{border:2px dashed var(--bd);border-radius:16px;padding:26px;text-align:center;color:var(--mut);cursor:pointer;transition:.2s;margin-bottom:14px}
-.drop:hover,.drop.over{border-color:var(--pri);background:rgba(124,131,255,.08);color:var(--tx)}
-.drop b{color:var(--tx)}
+:root{
+  --bg:#f4f6fb;--panel:#ffffff;--panel2:#f8fafc;--ink:#111827;--muted:#64748b;
+  --line:#e2e8f0;--brand:#4f46e5;--brand2:#0891b2;--ok:#047857;--warn:#b45309;
+  --bad:#dc2626;--chip:#eef2ff;--shadow:0 10px 30px rgba(15,23,42,.07);
+  --radius:16px;color-scheme:light;
+}
+:root[data-theme="dark"]{
+  --bg:#0b1020;--panel:#121a2f;--panel2:#0f172a;--ink:#eef2ff;--muted:#94a3b8;
+  --line:#243149;--brand:#818cf8;--brand2:#22d3ee;--ok:#34d399;--warn:#fbbf24;
+  --bad:#fb7185;--chip:#1e293b;--shadow:0 10px 30px rgba(0,0,0,.35);color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--ink);font-family:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-size:15px;line-height:1.5}
+a{color:var(--brand);text-decoration:none}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.layout{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:20px 14px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column;gap:4px}
+.brand{display:flex;align-items:center;gap:11px;padding:4px 8px 18px}
+.logo{width:42px;height:42px;border-radius:13px;background:linear-gradient(135deg,var(--brand),var(--brand2));display:grid;place-items:center;flex:none;box-shadow:0 8px 20px rgba(79,70,229,.3)}
+.brand b{display:block;font-size:19px;letter-spacing:.2px}
+.brand small{color:var(--muted);font-size:11px}
+.nav{display:flex;flex-direction:column;gap:4px}
+.nav button{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--muted);padding:11px 12px;border-radius:11px;font-weight:600;text-align:left}
+.nav button:hover{background:var(--panel2);color:var(--ink)}
+.nav button.active{background:var(--chip);color:var(--brand);box-shadow:inset 3px 0 0 var(--brand)}
+.side-foot{margin-top:auto;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:12px;color:var(--muted);line-height:1.45}
+.side-foot b{color:var(--ink)}
+main{padding:22px 26px 48px;max-width:1240px;width:100%}
+.top{display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap;margin-bottom:20px}
+.top h1{margin:0;font-size:25px;letter-spacing:-.3px}
+.top p{margin:3px 0 0;color:var(--muted);font-size:13.5px}
+.top-actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.dot.off{background:var(--warn)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid var(--line);background:var(--panel);border-radius:11px;padding:9px 13px;font-weight:650;font-size:13.5px}
+.btn:hover{border-color:var(--brand)}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.btn.primary:hover{filter:brightness(1.06)}
+.btn.ghost{background:transparent}
+.btn.danger{background:rgba(220,38,38,.08);border-color:transparent;color:var(--bad)}
+.btn.small{padding:6px 10px;font-size:12.5px;border-radius:9px}
+.btn:disabled{opacity:.55;cursor:progress}
+.page{display:none}.page.active{display:block}
+.banner{display:none;border:1px solid #f59e0b;background:rgba(245,158,11,.1);color:var(--warn);border-radius:12px;padding:11px 14px;margin-bottom:16px;font-size:13.5px}
+.banner.show{display:block}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 15px;box-shadow:var(--shadow)}
+.kpi span{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.kpi b{display:block;font-size:23px;letter-spacing:-.5px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi small{color:var(--muted);font-size:11.5px}
+.grid2{display:grid;grid-template-columns:1.55fr 1fr;gap:14px;margin-bottom:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow);min-width:0}
+.card h3{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.7px;color:var(--muted)}
+.card h2{margin:0 0 12px;font-size:17px}
+.card-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.card-head h3{margin:0}
+.card-head .btn{margin-left:auto}
+.table-wrap{overflow:auto;margin:0 -4px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{color:var(--muted);font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+tbody tr:hover{background:var(--panel2)}
+tbody tr:last-child td{border-bottom:0}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.badge{display:inline-block;border-radius:999px;padding:3px 9px;font-size:11.5px;font-weight:750;white-space:nowrap}
+.badge.ok{background:rgba(4,120,87,.12);color:var(--ok)}
+.badge.warn{background:rgba(180,83,9,.14);color:var(--warn)}
+.badge.bad{background:rgba(220,38,38,.12);color:var(--bad)}
+.badge.neutral{background:var(--chip);color:var(--muted)}
+.bar{height:7px;border-radius:8px;background:var(--line);overflow:hidden;min-width:60px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--brand),var(--brand2))}
+.region-row{display:grid;grid-template-columns:105px 1fr 42px;gap:8px;align-items:center;margin:8px 0;font-size:12.5px}
+.region-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.region-row em{font-style:normal;text-align:right;color:var(--muted)}
+.list{display:flex;flex-direction:column;gap:7px}
+.list-item{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:11px;padding:9px 10px;background:var(--panel2)}
+.avatar{width:34px;height:34px;border-radius:10px;background:var(--chip);color:var(--brand);display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+.list-item div{min-width:0;flex:1}
+.list-item b{display:block;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list-item small{color:var(--muted);font-size:11.5px}
+.empty{border:1px dashed var(--line);border-radius:12px;padding:26px 16px;text-align:center;color:var(--muted);font-size:13.5px}
+.empty b{display:block;color:var(--ink);margin-bottom:4px}
+.toolbar{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin-bottom:13px}
+.toolbar .grow{flex:1;min-width:180px}
+input,select,textarea{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:9px 11px;width:100%}
+input:focus,select:focus,textarea:focus{outline:2px solid color-mix(in srgb,var(--brand) 30%,transparent);border-color:var(--brand)}
+textarea{resize:vertical;min-height:74px}
+label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin:10px 0 5px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.form-grid .full{grid-column:1/-1}
+.check{display:flex;align-items:center;gap:8px;margin:8px 0;font-size:13.5px}
+.check input{width:auto}
+.check label{margin:0;font-size:13.5px;color:var(--ink);font-weight:500}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0}
+.tabs button{border:1px solid var(--line);background:var(--panel2);border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:650;color:var(--muted)}
+.tabs button.active{background:var(--chip);border-color:var(--brand);color:var(--brand)}
+.two-col{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.stat-line{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:8px 0;font-size:13px}
+.stat-line:last-child{border-bottom:0}
+.stat-line span{color:var(--muted)}
+.stat-line b{text-align:right}
+.score-ring{display:flex;align-items:center;gap:16px;border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel2);margin-bottom:12px}
+.score-ring .big{font-size:38px;font-weight:850;letter-spacing:-1px;line-height:1}
+.score-ring .big small{font-size:12px;font-weight:600;color:var(--muted);display:block;letter-spacing:0}
+.factors{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.factor{border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start}
+.factor.good{border-color:rgba(4,120,87,.35)}
+.factor.bad{border-color:rgba(220,38,38,.3)}
+.factor b{font-size:12px;color:var(--brand);flex:none}
 .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12.5px}
-pre{background:rgba(0,0,0,.28);border:1px solid var(--bd);border-radius:12px;padding:14px;overflow:auto;font-size:13px;line-height:1.55}
-.guide h3{color:var(--pri);margin:22px 0 8px;font-size:15px;text-transform:none;letter-spacing:0}
-.guide p,.guide li{font-size:14px;color:var(--tx)}
-.guide code{background:rgba(124,131,255,.14);padding:2px 6px;border-radius:6px;font-size:12.5px}
-.note{border-left:3px solid var(--pri);padding:10px 14px;background:rgba(124,131,255,.08);border-radius:0 10px 10px 0;margin:12px 0;font-size:14px}
-.small{color:var(--mut);font-size:12.5px}
-.split{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media (max-width:860px){.app{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;flex-wrap:wrap;padding:12px;border-right:0;border-bottom:1px solid var(--bd)}.brand{margin:0 auto 0 0}.side-foot{display:none}main{padding:16px}.g2,.g3,.split{grid-template-columns:1fr}.top h1{font-size:21px}}
+pre{background:var(--panel2);border:1px solid var(--line);border-radius:11px;padding:12px;overflow:auto;font-size:12.5px;line-height:1.55}
+.drop{border:2px dashed var(--line);border-radius:13px;padding:24px 16px;text-align:center;color:var(--muted);cursor:pointer;margin-bottom:12px}
+.drop:hover,.drop.over{border-color:var(--brand);background:var(--chip);color:var(--ink)}
+.drop b{color:var(--ink)}
+.hint{color:var(--muted);font-size:12.5px;margin:4px 0 0}
+.warn-box{border-left:3px solid var(--warn);background:rgba(245,158,11,.09);border-radius:0 10px 10px 0;padding:9px 12px;font-size:12.5px;margin:8px 0}
+.err-box{border-left:3px solid var(--bad);background:rgba(220,38,38,.07);border-radius:0 10px 10px 0;padding:9px 12px;font-size:12.5px;margin:8px 0;max-height:180px;overflow:auto}
+.ok-box{border-left:3px solid var(--ok);background:rgba(4,120,87,.07);border-radius:0 10px 10px 0;padding:9px 12px;font-size:12.5px;margin:8px 0}
+.guide h2{font-size:16px;margin:18px 0 7px}
+.guide h2:first-child{margin-top:0}
+.guide p,.guide li{font-size:13.5px;color:var(--muted)}
+.guide code{background:var(--chip);color:var(--brand);padding:1px 5px;border-radius:5px;font-size:12px}
+.guide ul{padding-left:20px;margin:6px 0}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.5);display:none;z-index:40;align-items:flex-start;justify-content:center;padding:22px;overflow:auto}
+.modal.show{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:18px;width:min(840px,100%);padding:20px;box-shadow:0 24px 80px rgba(0,0,0,.3);margin:auto}
+.sheet-head{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px}
+.sheet-head h2{margin:0;font-size:20px}
+.sheet-head p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.sheet-head .btn{margin-left:auto;flex:none}
+.close{border:0;background:var(--panel2);border-radius:9px;width:34px;height:34px;font-size:18px;color:var(--muted)}
+#toast{position:fixed;top:16px;right:16px;display:flex;flex-direction:column;gap:8px;z-index:60;max-width:340px}
+.toast{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:11px;padding:10px 13px;font-size:13px;box-shadow:var(--shadow);animation:in .2s}
+.toast.err{border-left-color:var(--bad)}.toast.ok{border-left-color:var(--ok)}
+@keyframes in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:none}}
+@media(max-width:1080px){.kpis{grid-template-columns:repeat(3,1fr)}.grid3{grid-template-columns:1fr 1fr}}
+@media(max-width:860px){
+  .layout{grid-template-columns:1fr}
+  aside{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);display:block;padding:12px}
+  .brand{padding:2px 4px 12px}.nav{flex-direction:row;overflow:auto;gap:6px}.nav button{white-space:nowrap;padding:8px 11px}.side-foot{display:none}
+  main{padding:16px 14px 40px}.grid2,.grid3,.two-col{grid-template-columns:1fr}.kpis{grid-template-columns:repeat(2,1fr)}
+  .top h1{font-size:21px}.form-grid{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
-<div class="app">
+<div class="layout">
 <aside>
-  <div class="brand"><div class="lg"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2l8 3v6c0 5-3.5 9-8 11-4.5-2-8-6-8-11V5z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg></div><div><b>Sentinel</b><small>Anti-fraude intelligent</small></div></div>
-  <button class="nv on" data-p="dash">📊 Tableau de bord</button>
-  <button class="nv" data-p="tx">🧾 Transactions</button>
-  <button class="nv" data-p="an">🔎 Analyser</button>
-  <button class="nv" data-p="batch">📥 Import CSV</button>
-  <button class="nv" data-p="guide">🧪 Guide &amp; API</button>
-  <div class="side-foot" id="sideFoot">Connexion à l’API…</div>
+  <div class="brand">
+    <div class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 2.8v4.6c0 4.3-2.9 7.8-7 9.6-4.1-1.8-7-5.3-7-9.6V5.8z"/><path d="M9 11.6l2 2 4-4.2"/></svg></div>
+    <div><b>Sentinel</b><small>Clients & anti-fraude · Mali</small></div>
+  </div>
+  <nav class="nav">
+    <button data-page="dashboard" class="active">📊 Tableau de bord</button>
+    <button data-page="clients">👤 Clients</button>
+    <button data-page="transactions">🧾 Transactions</button>
+    <button data-page="import">📥 Import CSV</button>
+    <button data-page="simulator">🔎 Simulateur</button>
+    <button data-page="guide">📘 Guide</button>
+  </nav>
+  <div class="side-foot" id="sideFoot"><b>Base vide</b><br>Ajoutez un client ou importez un CSV pour commencer.</div>
 </aside>
 <main>
-  <div class="top"><div><h1 id="ttl">Tableau de bord</h1><p id="sub">Surveillance en temps réel des transactions</p></div>
-  <div class="sp"><div class="live" title="État du moteur de détection"><span class="dot off" id="dot"></span><span id="st">Connexion…</span></div><button class="ic" id="pz">⏸ Pause</button><button class="ic" id="th" title="Thème clair / sombre">🌓</button></div></div>
-
-  <section class="pg on" id="dash">
-    <div class="kg" id="kpis"></div>
-    <div class="g2">
-      <div class="card"><h3>Niveau de risque — 40 dernières transactions</h3><div id="area"></div></div>
-      <div class="card"><h3>Répartition des risques</h3><div id="donut" style="text-align:center"></div></div>
+  <div class="top">
+    <div><h1 id="title">Tableau de bord</h1><p id="subtitle">Vue d'ensemble — rien ne se met à jour tout seul.</p></div>
+    <div class="top-actions">
+      <span class="pill" id="statusPill"><span class="dot off" id="statusDot"></span><span id="statusText">Connexion…</span></span>
+      <button class="btn" id="refreshBtn" title="Recharger les données">↻ Actualiser</button>
+      <button class="btn ghost" id="themeBtn" title="Thème clair / sombre">🌓</button>
     </div>
-    <div class="g3">
-      <div class="card"><h3>Flux en direct</h3><div class="feed" id="feed"></div></div>
-      <div class="card"><h3>Alertes par heure</h3><div id="hrs"></div></div>
+  </div>
+
+  <div class="banner" id="offlineBanner"></div>
+
+  <section class="page active" id="page-dashboard">
+    <div class="kpis" id="kpis"></div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-head"><h3>Dernières transactions</h3><button class="btn small" data-go="transactions">Tout voir</button></div>
+        <div id="dashTransactions"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h3>Clients à surveiller</h3><button class="btn small" data-go="clients">Tous les clients</button></div>
+        <div id="dashRisk"></div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="card"><h3>Activité par région</h3><div id="dashRegions"></div></div>
+      <div class="card"><h3>Réalisations & imports</h3><div id="dashSide"></div></div>
     </div>
   </section>
 
-  <section class="pg" id="tx">
+  <section class="page" id="page-clients">
     <div class="card">
-      <div class="row"><input id="q" placeholder="Rechercher un client ou un identifiant…" aria-label="Rechercher"><select id="f" aria-label="Filtrer"><option value="all">Tous les niveaux</option><option>Critique</option><option>Suspecte</option><option>Normale</option></select></div>
-      <div class="tw"><table><thead><tr><th>ID</th><th>Client</th><th>Montant (FCFA)</th><th>Pays</th><th>Risque</th><th>Niveau</th><th>Décision</th></tr></thead><tbody id="rows"></tbody></table></div>
+      <div class="toolbar">
+        <div class="grow"><input id="clientSearch" placeholder="Rechercher un nom, une entreprise, un téléphone…" autocomplete="off"></div>
+        <select id="clientRegionFilter" style="max-width:190px"><option value="">Toutes les régions</option></select>
+        <button class="btn primary" id="newClientBtn">+ Nouveau client</button>
+        <a class="btn" href="/api/export/clients.csv" data-api-link>Exporter CSV</a>
+      </div>
+      <div id="clientsTable"></div>
     </div>
   </section>
 
-  <section class="pg" id="an">
-    <div class="g2" style="grid-template-columns:1fr 1fr">
-      <div class="card"><h3>Simulateur de transaction</h3>
-        <div class="pre"><button class="a" id="p1">Paiement courant</button><button class="a" id="p2">Cas douteux</button><button class="a" id="p3">Fraude évidente</button></div>
-        <label for="am">Montant (FCFA)</label><input id="am" type="number" min="0" value="150000">
-        <div class="row" style="margin:0"><div><label for="ah">Heure (0–23)</label><input id="ah" type="number" min="0" max="23" value="14"></div><div><label for="av">Transactions sur 60 min</label><input id="av" type="number" min="0" value="1"></div></div>
-        <label for="ac">Pays de destination</label><select id="ac"><option>Mali</option><option>Sénégal</option><option>Côte d’Ivoire</option><option>France</option><option>Dubaï</option><option>Pays sous surveillance</option></select>
-        <div class="chk"><input type="checkbox" id="ab"><span>Nouveau bénéficiaire</span></div><div class="chk"><input type="checkbox" id="ad"><span>Nouvel appareil</span></div>
-        <button class="p" id="go">Analyser le risque</button></div>
-      <div class="card" id="res" style="text-align:center"><h3>Résultat de l’analyse</h3><p class="small">Renseignez une transaction puis lancez l’analyse.</p></div>
-    </div>
-  </section>
-
-  <section class="pg" id="batch">
+  <section class="page" id="page-transactions">
     <div class="card">
-      <h3>Importer un fichier CSV (max. 5 000 lignes)</h3>
-      <div class="drop" id="drop"><b>Déposez votre CSV ici</b> ou cliquez pour choisir un fichier<br><span class="small">Colonnes : amount, hour, country, new_beneficiary, new_device, tx_last_hour — optionnelles : transaction_id, client, label</span></div>
-      <input type="file" id="csv" accept=".csv,text/csv" hidden>
-      <div class="pre"><button class="a" id="tpl">⬇ Télécharger un modèle CSV</button><button class="a" id="demoCsv">Essayer un exemple</button><button class="a" id="dl" disabled>⬇ Télécharger les résultats</button></div>
-      <p class="small" id="batchMsg">Aucun fichier importé.</p>
-      <div id="batchSummary" class="kg" style="margin-top:12px"></div>
-      <div class="tw" id="batchTableWrap" style="display:none"><table><thead><tr><th>ID</th><th>Client</th><th>Montant</th><th>Pays</th><th>Score</th><th>Niveau</th><th>Motifs principaux</th></tr></thead><tbody id="batchRows"></tbody></table></div>
+      <div class="toolbar">
+        <div class="grow"><input id="txSearch" placeholder="Rechercher un client, une catégorie, une description…" autocomplete="off"></div>
+        <select id="txLevelFilter" style="max-width:150px">
+          <option value="">Tous les niveaux</option>
+          <option value="Critique">Critique</option>
+          <option value="Suspecte">Suspecte</option>
+          <option value="Normale">Normale</option>
+        </select>
+        <select id="txRegionFilter" style="max-width:180px"><option value="">Toutes les régions</option></select>
+        <button class="btn primary" id="newTxBtn">+ Nouvelle transaction</button>
+        <a class="btn" href="/api/export/transactions.csv" data-api-link>Exporter CSV</a>
+      </div>
+      <div id="ledgerSummary" class="toolbar" style="margin-bottom:10px"></div>
+      <div id="transactionsTable"></div>
     </div>
   </section>
 
-  <section class="pg" id="guide">
+  <section class="page" id="page-import">
+    <div class="grid2" style="grid-template-columns:1.5fr 1fr">
+      <div class="card">
+        <h2>Importer un fichier CSV</h2>
+        <p class="hint">Étape 1 : choisissez le fichier. Étape 2 : vérifiez l'aperçu. Rien n'est enregistré avant votre confirmation.</p>
+        <div class="toolbar" style="margin-top:12px">
+          <select id="importKind" style="max-width:210px">
+            <option value="auto">Détection automatique</option>
+            <option value="clients">Clients</option>
+            <option value="transactions">Transactions</option>
+            <option value="realisations">Réalisations</option>
+          </select>
+          <button class="btn primary" id="analyzeBtn">Analyser le fichier</button>
+          <button class="btn" id="clearImportBtn">Réinitialiser</button>
+        </div>
+        <label for="csvFile">Fichier CSV</label>
+        <input type="file" id="csvFile" accept=".csv,text/csv">
+        <div class="drop" id="dropZone"><b>Glissez votre CSV ici</b><br>ou cliquez pour choisir un fichier · séparateur , ; ou tabulation</div>
+        <label for="csvPaste">Ou collez le contenu CSV</label>
+        <textarea id="csvPaste" class="mono" placeholder="prenom;nom;poste;entreprise;salaire;telephone;region&#10;Aminata;Diarra;Directrice;Sahel Agro;1850000;+223 70 12 34 56;Ségou"></textarea>
+        <div id="importResult" style="margin-top:14px"></div>
+      </div>
+      <div class="card">
+        <h2>Modèles à télécharger</h2>
+        <p class="hint">Utilisez ces modèles pour être sûr des colonnes. Les accents, majuscules et séparateurs sont acceptés.</p>
+        <div class="actions" style="flex-direction:column;align-items:stretch">
+          <a class="btn" href="/api/import/template/clients" data-api-link>⬇ Modèle clients</a>
+          <a class="btn" href="/api/import/template/transactions" data-api-link>⬇ Modèle transactions</a>
+          <a class="btn" href="/api/import/template/realisations" data-api-link>⬇ Modèle réalisations</a>
+        </div>
+        <h3 style="margin-top:20px">Historique des imports</h3>
+        <div id="importHistory"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="page" id="page-simulator">
+    <div class="grid2" style="grid-template-columns:1fr 1.15fr">
+      <div class="card">
+        <h2>Analyser une transaction</h2>
+        <p class="hint">La détection de fraude est conservée : règles métier + Random Forest + Isolation Forest.</p>
+        <div class="form-grid" style="margin-top:10px">
+          <div><label for="simAmount">Montant (FCFA)</label><input id="simAmount" type="number" min="0" step="500" value="75000"></div>
+          <div><label for="simHour">Heure (0–23)</label><input id="simHour" type="number" min="0" max="23" value="14"></div>
+          <div><label for="simRegion">Région</label><select id="simRegion"></select></div>
+          <div><label for="simVelocity">Transactions sur 60 min</label><input id="simVelocity" type="number" min="0" max="500" value="1"></div>
+        </div>
+        <div class="check"><input type="checkbox" id="simBenef"><label for="simBenef">Nouveau bénéficiaire</label></div>
+        <div class="check"><input type="checkbox" id="simDevice"><label for="simDevice">Nouvel appareil</label></div>
+        <div class="actions">
+          <button class="btn primary" id="simulateBtn">Analyser</button>
+          <button class="btn" data-scenario="normal">Scénario normal</button>
+          <button class="btn" data-scenario="suspect">Scénario suspect</button>
+          <button class="btn" data-scenario="critique">Scénario critique</button>
+        </div>
+        <p class="hint" style="margin-top:12px">La région est enregistrée pour le suivi. Le modèle de fraude travaille uniquement sur le Mali.</p>
+      </div>
+      <div class="card" id="simResult"><div class="empty"><b>Aucune analyse</b>Remplissez le formulaire puis cliquez sur Analyser.</div></div>
+    </div>
+  </section>
+
+  <section class="page" id="page-guide">
     <div class="card guide">
-      <h3>Tester l’application</h3>
-      <div class="note">Cette interface fonctionne de deux façons : <b>connectée</b> à l’API (score avec Machine Learning) ou en <b>mode démo</b> (règles métier locales) quand l’API n’est pas joignable.</div>
-      <p><b>1. Vérifier que l’API répond</b></p>
-      <pre>curl https://VOTRE-URL/api/health
-curl https://VOTRE-URL/api/model</pre>
-      <p><b>2. Tester une transaction suspecte</b></p>
-      <pre>curl -X POST https://VOTRE-URL/api/predict \
-  -H "Content-Type: application/json" \
-  -d '{"amount":7500000,"hour":3,"country":"Pays sous surveillance",
-       "new_beneficiary":true,"new_device":true,"tx_last_hour":5}'</pre>
-      <p>Résultat attendu : <code>score</code> proche de 100, <code>level</code> = « Critique », <code>decision</code> = « block ».</p>
-      <p><b>3. Tester le lot (CSV)</b> dans l’onglet Import CSV, ou :</p>
-      <pre>curl -X POST https://VOTRE-URL/api/predict/batch \
-  -H "Content-Type: application/json" \
-  -d '{"transactions":[{"amount":75000,"hour":14,"country":"Mali"},
-       {"amount":7500000,"hour":3,"country":"Dubaï",
-        "new_beneficiary":true,"new_device":true,"tx_last_hour":5}]}'</pre>
-      <p><b>4. Documentation interactive</b> : <a href="/docs" target="_blank" rel="noopener">/docs</a> (Swagger).</p>
-      <h3>Scénarios de test recommandés</h3>
-      <div class="tw"><table><thead><tr><th>Scénario</th><th>Montant</th><th>Heure</th><th>Pays</th><th>Indices</th><th>Attendu</th></tr></thead><tbody>
-        <tr><td>Paiement normal</td><td>75 000</td><td>14 h</td><td>Mali</td><td>aucun</td><td><span class="tag n">Normale</span></td></tr>
-        <tr><td>Virement inhabituel</td><td>1 800 000</td><td>22 h</td><td>France</td><td>nouveau bénéficiaire</td><td><span class="tag s">Suspecte</span></td></tr>
-        <tr><td>Fraude probable</td><td>7 500 000</td><td>3 h</td><td>Pays sous surveillance</td><td>nouveau bénéf. + appareil + vélocité</td><td><span class="tag c">Critique</span></td></tr>
-      </tbody></table></div>
-      <h3>Lancer en local</h3>
-      <pre>pip install -r requirements.txt
-python train.py
-uvicorn app.main:app --reload --port 8000</pre>
-      <p class="small">Page d’accueil : <code>http://localhost:8000</code> — API : <code>http://localhost:8000/docs</code>.</p>
-      <h3>Déployer</h3>
-      <p>Voir <code>DEPLOIEMENT.md</code> à la racine du projet : GitHub + Render (Docker), avec le lien public permanent.</p>
+      <h2>Comment utiliser Sentinel</h2>
+      <p>L'application démarre <b>vide</b> : tous les compteurs sont à 0. Aucune donnée n'est inventée et aucune mise à jour ne se fait toute seule. Cliquez sur <b>Actualiser</b> quand vous voulez recharger l'affichage.</p>
+      <h2>1. Créer un client</h2>
+      <p>Onglet <b>Clients</b> → <b>Nouveau client</b>. Renseignez le prénom, le nom, le poste, l'entreprise, le salaire, le téléphone, l'e-mail et la <b>région du Mali</b>. La fiche client calcule ensuite un profil de risque à partir de ses transactions.</p>
+      <h2>2. Ajouter une transaction</h2>
+      <p>Depuis la fiche d'un client ou l'onglet <b>Transactions</b>. Chaque transaction est immédiatement analysée :</p>
+      <ul>
+        <li><b>Règles métier</b> : montant élevé, transaction nocturne, nouveau bénéficiaire, nouvel appareil, fréquence anormale.</li>
+        <li><b>Random Forest</b> : probabilité de fraude apprise sur des données simulées.</li>
+        <li><b>Isolation Forest</b> : détection de profil atypique.</li>
+      </ul>
+      <p>Le score va de 0 à 100 : <span class="badge ok">Normale</span> &lt; 35, <span class="badge warn">Suspecte</span> 35–64, <span class="badge bad">Critique</span> ≥ 65.</p>
+      <h2>3. Importer un CSV</h2>
+      <p>Onglet <b>Import CSV</b>. Choisissez le type (ou laissez la détection automatique), déposez le fichier, puis cliquez sur <b>Analyser</b>. L'aperçu indique les colonnes reconnues, les lignes valides et les erreurs. Cliquez ensuite sur <b>Confirmer l'import</b> : les doublons sont automatiquement ignorés.</p>
+      <p>Colonnes reconnues : <code>prenom</code>, <code>nom</code>, <code>poste</code>, <code>entreprise</code>, <code>salaire</code>, <code>telephone</code>, <code>email</code>, <code>region</code>, <code>ville</code>, <code>date_embauche</code>, <code>date</code>, <code>montant</code>, <code>sens</code>, <code>categorie</code>, <code>description</code>, <code>heure</code>, <code>nouveau_beneficiaire</code>, <code>nouvel_appareil</code>, <code>transactions_derniere_heure</code>, <code>realisation</code>, <code>statut</code>.</p>
+      <h2>4. Exporter et sauvegarder</h2>
+      <p>Les boutons <b>Exporter CSV</b> téléchargent les clients ou les transactions. La sauvegarde complète est disponible sur <a href="/api/export/backup.zip" data-api-link>/api/export/backup.zip</a>.</p>
+      <h2>Régions acceptées</h2>
+      <p id="guideRegions" class="mono">Chargement…</p>
+      <h2>API</h2>
+      <p>Documentation interactive : <a href="/docs" data-api-link>/docs</a>. Principaux points d'entrée : <code>/api/health</code>, <code>/api/predict</code>, <code>/api/predict/batch</code>, <code>/api/clients</code>, <code>/api/ledger</code>, <code>/api/import</code>, <code>/api/dashboard</code>.</p>
+      <div class="warn-box"><b>Données & confidentialité.</b> En local, les données sont dans <code>data/sentinel.db</code>. Sur un hébergement gratuit Render, le disque est éphémère : exportez régulièrement la sauvegarde ZIP.</div>
     </div>
   </section>
 </main>
 </div>
-<div id="dr"></div><div id="toast"></div>
+
+<div class="modal" id="modal"><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
 <script>
-var API_ONLINE=false,MODEL=null,N=["Aminata Diarra","Moussa Keïta","Fatoumata Sow","Ibrahim Coulibaly","Awa Traoré","Seydou Camara","Mariam Sidibé","Oumar Bah","Kadiatou Maïga","Boubacar Diallo"],P=["Mali","Mali","Mali","Sénégal","Côte d’Ivoire","France","Dubaï","Pays sous surveillance"];
-function $(i){return document.getElementById(i)}
-function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]})}
-function fmt(n){return Math.round(n||0).toLocaleString("fr-FR")}
-function cl(){ $("dr").classList.remove("on") }
-var keySeq=0;function K(t){t.key="k"+(++keySeq);return t}
-
-/* ---------- score local (mode démo hors ligne) ---------- */
-function localScore(t){var s=0,r=[];
- if(t.amount>5000000){s+=35;r.push("Montant très élevé (+35)")}else if(t.amount>1000000){s+=25;r.push("Montant élevé (+25)")}
- if(t.hour<=5){s+=15;r.push("Transaction nocturne (+15)")}
- if(t.country==="Pays sous surveillance"){s+=25;r.push("Pays à risque (+25)")}else if(t.country==="France"||t.country==="Dubaï"){s+=10;r.push("Destination étrangère hors zone (+10)")}
- if(t.new_beneficiary){s+=15;r.push("Nouveau bénéficiaire (+15)")}
- if(t.new_device){s+=10;r.push("Nouvel appareil (+10)")}
- if(t.tx_last_hour>3){s+=20;r.push("Fréquence anormale (+20)")}
- s=Math.min(100,s);var l=s>=65?"Critique":s>=35?"Suspecte":"Normale";
- return{score:s,level:l,decision:l==="Critique"?"block":l==="Suspecte"?"review":"allow",rules_score:s,ml_probability:null,anomaly:false,reasons:r,breakdown:{rules:s,ml:0,anomaly:0},recommendation:l==="Critique"?"Bloquer et contacter le client.":l==="Suspecte"?"Vérification manuelle requise.":"Valider automatiquement."}}
-
-/* ---------- appels API ---------- */
-function api(path,opts){opts=opts||{};var ctrl=new AbortController(),to=setTimeout(function(){ctrl.abort()},3000);opts.signal=ctrl.signal;return fetch(path,opts).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json()}).finally(function(){clearTimeout(to)})}
-function boot(){
- api("/api/health").then(function(h){return api("/api/model").then(function(m){MODEL=m;setOnline(true,m.version)})})
- .catch(function(){setOnline(false,null)});
-}
-function setOnline(on,version){
- API_ONLINE=on;var d=$("dot");d.classList.toggle("off",!on);
- $("st").textContent=on?"API connectée":"Mode démo (règles locales)";
- $("sideFoot").innerHTML=on?("<b>Moteur</b> — règles + Random Forest + Isolation Forest<br><b>Modèle</b> — "+esc(version||"—")+(MODEL&&MODEL.metrics&&MODEL.metrics.auc_pr!=null?" · AUC-PR "+MODEL.metrics.auc_pr:"")+"<br><span style='opacity:.75'>Données de démonstration</span>"):("<b>Mode démo</b> — API non joignable.<br>Le score utilise uniquement les règles métier locales.<br><span style='opacity:.75'>Démarrez l’API pour activer le Machine Learning.</span>");
- if(on&&MODEL&&$("res")&&!$("res").dataset.done){$("res").dataset.done="1"}
-}
-function scoreRemote(t){return api("/api/predict",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({amount:t.amount,hour:t.hour,country:t.country,new_beneficiary:!!t.new_beneficiary,new_device:!!t.new_device,tx_last_hour:t.tx_last_hour,transaction_id:t.transaction_id||null,client:t.client||null})})}
-
-/* ---------- données ---------- */
-var data=[],paused=false,iv=null,cnt=5001;
-function rnd(a){return a[Math.floor(Math.random()*a.length)]}
-function genLocal(){var big=Math.random()<.2,t={transaction_id:"TX-"+(cnt++),client:rnd(N),amount:Math.round((big?1.2e6+Math.random()*8e6:5e3+Math.random()*4e5)/500)*500,hour:Math.random()<.2?Math.floor(Math.random()*6):6+Math.floor(Math.random()*17),country:rnd(P),new_beneficiary:Math.random()<.3,new_device:Math.random()<.15,tx_last_hour:Math.floor(Math.random()*6)};return K(Object.assign(t,localScore(t)))}
-function hydrate(raw){var t=Object.assign({},raw);if(t.score==null)Object.assign(t,localScore(t));return K(t)}
-function loadInitial(){
- api("/api/transactions?n=150&seed=7").then(function(list){data=list.map(hydrate);renderAll()})
- .catch(function(){data=[];for(var i=0;i<70;i++)data.push(genLocal());renderAll()});
-}
-function tick(){
- if(paused)return;
- var t=genLocal();t.amount=Math.round(t.amount);t.ml_probability=null;
- if(!API_ONLINE){data.push(t);trim();renderAll();alertIfCritical(t);return}
- scoreRemote(t).then(function(r){var x=hydrate(Object.assign({},t,r));data.push(x);trim();renderAll();alertIfCritical(x)}).catch(function(){data.push(t);trim();renderAll()});
-}
-function trim(){if(data.length>300)data.splice(0,data.length-300)}
-function alertIfCritical(t){if(t.level!=="Critique")return;var e=document.createElement("div");e.className="ts";e.innerHTML="🚨 <b>Alerte critique</b> · "+esc(t.transaction_id)+" · "+fmt(t.amount)+" FCFA · score "+t.score;$("toast").appendChild(e);setTimeout(function(){e.remove()},4500)}
-
-/* ---------- rendu ---------- */
-function cls(l){return l==="Critique"?"c":l==="Suspecte"?"s":"n"}
-function col(l){return l==="Critique"?"var(--bad)":l==="Suspecte"?"var(--warn)":"var(--ok)"}
-var shown={};function cu(el,to){if(!el)return;var f=shown[el.id]||0,t0=performance.now();function st(n){var k=Math.min(1,(n-t0)/650);el.textContent=fmt(f+(to-f)*k);if(k<1)requestAnimationFrame(st)}shown[el.id]=to;requestAnimationFrame(st)}
-function kpis(){var al=data.filter(function(t){return t.level!=="Normale"}),cr=data.filter(function(t){return t.level==="Critique"}),ex=al.reduce(function(s,t){return s+t.amount},0);
- var DEF=[["Transactions analysées","data","#7c83ff","k1"],["Alertes détectées","alerts","#fbbf24","k2"],["Alertes critiques","critical","#fb5a6b","k3"],["Montant exposé (FCFA)","expo","#22d3ee","k4"]];
- if(!$("k1")){$("kpis").innerHTML=DEF.map(function(k){return '<div class="card kpi" style="--g:'+k[2]+'"><span>'+k[0]+'</span><b id="'+k[3]+'">0</b><em>'+(k[3]==="k3"?"Action requise":"Mis à jour en direct")+'</em></div>'}).join("")}
- cu($("k1"),data.length);cu($("k2"),al.length);cu($("k3"),cr.length);cu($("k4"),ex)}
-function area(){var L=data.slice(-40);if(!L.length){$("area").innerHTML="";return}var W=620,H=190,pts=L.map(function(t,i){return[i*(W/(L.length-1||1)),H-12-t.score/100*(H-30)]}),line=pts.map(function(p){return p[0].toFixed(1)+","+p[1].toFixed(1)}).join(" ");
- $("area").innerHTML='<svg viewBox="0 0 '+W+' '+H+'" width="100%" role="img" aria-label="Évolution du risque"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7c83ff" stop-opacity=".55"/><stop offset="1" stop-color="#7c83ff" stop-opacity="0"/></linearGradient></defs>'+[0,1,2].map(function(i){return '<line x1="0" x2="'+W+'" y1="'+(18+i*(H-36)/2)+'" y2="'+(18+i*(H-36)/2)+'" stroke="var(--bd)"/>'}).join("")+'<polygon points="0,'+H+' '+line+' '+W+','+H+'" fill="url(#ag)"/><polyline points="'+line+'" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-linejoin="round"/>'+pts.slice(-1).map(function(p){return '<circle cx="'+p[0]+'" cy="'+p[1]+'" r="5" fill="#22d3ee"/>'}).join("")+'</svg>'}
-function donut(){var c={Normale:0,Suspecte:0,Critique:0};data.forEach(function(t){c[t.level]++});var tot=data.length||1,C=251.3,o=0,sv='<svg viewBox="0 0 120 120" width="190" role="img" aria-label="Répartition"><g transform="rotate(-90 60 60)">';
- ["Normale","Suspecte","Critique"].forEach(function(k){var l=c[k]/tot*C;sv+='<circle cx="60" cy="60" r="40" fill="none" stroke="'+col(k)+'" stroke-width="14" stroke-dasharray="'+l+" "+(C-l)+'" stroke-dashoffset="'+(-o)+'"/>';o+=l});
- sv+='</g><text x="60" y="58" text-anchor="middle" fill="var(--tx)" font-size="20" font-weight="800">'+data.length+'</text><text x="60" y="73" text-anchor="middle" fill="var(--mut)" font-size="8">transactions</text></svg>';
- $("donut").innerHTML=sv+'<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px">'+["Normale","Suspecte","Critique"].map(function(k){return '<span class="tag '+cls(k)+'">'+k+" "+c[k]+'</span>'}).join("")+'</div>'}
-function hrs(){var h=[],i;for(i=0;i<24;i++)h.push(0);data.forEach(function(t){if(t.level!=="Normale")h[t.hour]++});var m=Math.max.apply(null,h)||1,s='<svg viewBox="0 0 480 190" width="100%" role="img" aria-label="Alertes par heure">';
- h.forEach(function(v,i){var b=v/m*130;s+='<rect x="'+(i*20+4)+'" y="'+(150-b)+'" width="14" height="'+Math.max(b,3)+'" rx="4" fill="'+(v?"#7c83ff":"var(--bd)")+'"/>';if(i%4===0)s+='<text x="'+(i*20+4)+'" y="174" font-size="11" fill="var(--mut)">'+i+'h</text>'});$("hrs").innerHTML=s+"</svg>"}
-function feed(){$("feed").innerHTML=data.slice(-7).reverse().map(function(t){return '<div class="fi" data-k="'+t.key+'"><div class="av '+cls(t.level)+'">'+t.score+'</div><div><b>'+esc(t.client)+'</b><small>'+esc(t.transaction_id)+' · '+fmt(t.amount)+' FCFA · '+esc(t.country)+'</small></div><span class="tag '+cls(t.level)+'">'+t.level+'</span></div>'}).join("")}
-function rows(){var f=$("f").value,q=$("q").value.toLowerCase();
- $("rows").innerHTML=data.slice().reverse().filter(function(t){return(f==="all"||t.level===f)&&(!q||(t.client+" "+t.transaction_id).toLowerCase().indexOf(q)>-1)}).slice(0,80).map(function(t){return '<tr data-k="'+t.key+'"><td><b>'+esc(t.transaction_id)+'</b></td><td>'+esc(t.client)+'</td><td>'+fmt(t.amount)+'</td><td>'+esc(t.country)+'</td><td><span class="bar"><i style="width:'+t.score+'%;background:'+col(t.level)+'"></i></span>'+t.score+'</td><td><span class="tag '+cls(t.level)+'">'+t.level+'</span></td><td>'+(t.decision==="block"?"Bloquée":t.decision==="allow"?"Validée":"À vérifier")+'</td></tr>'}).join("")}
-function renderAll(){kpis();area();donut();hrs();feed();rows()}
-function find(key){for(var i=0;i<data.length;i++)if(data[i].key===key)return data[i];return null}
-
-function gauge(s,l){return '<svg viewBox="0 0 200 120" width="260" role="img" aria-label="Score de risque"><path d="M10 105 A90 90 0 0 1 190 105" fill="none" stroke="var(--bd)" stroke-width="16" stroke-linecap="round"/><path id="gp" d="M10 105 A90 90 0 0 1 190 105" fill="none" stroke="'+col(l)+'" stroke-width="16" stroke-linecap="round" stroke-dasharray="282.7" stroke-dashoffset="282.7" style="transition:stroke-dashoffset 1s cubic-bezier(.2,.8,.2,1)"/><text x="100" y="92" text-anchor="middle" fill="var(--tx)" font-size="38" font-weight="800">'+s+'</text><text x="100" y="110" text-anchor="middle" fill="var(--mut)" font-size="10">sur 100</text></svg>'}
-function sg(s){setTimeout(function(){var g=$("gp");if(g)g.style.strokeDashoffset=282.7*(1-s/100)},60)}
-function why(x){return x.reasons&&x.reasons.length?'<ul>'+x.reasons.map(function(r){return '<li>'+esc(r)+'</li>'}).join("")+'</ul>':'<p class="small">Aucun facteur de risque détecté.</p>'}
-function adv(l){return l==="Critique"?"Bloquer la transaction et contacter le client.":l==="Suspecte"?"Vérification manuelle requise.":"Valider automatiquement."}
-function details(t){
- $("dr").innerHTML='<button class="a" id="closeDr">✕ Fermer</button><h2 style="margin:16px 0 2px">'+esc(t.transaction_id)+'</h2><div class="small">'+esc(t.client)+' · '+fmt(t.amount)+' FCFA · '+t.hour+' h · '+esc(t.country)+'</div><div style="text-align:center;margin:10px 0">'+gauge(t.score,t.level)+'<br><span class="tag '+cls(t.level)+'">'+t.level+'</span> <span class="tag '+cls(t.level)+'" style="opacity:.85">'+(t.decision==="block"?"Bloquer":t.decision==="allow"?"Valider":"Vérifier")+'</span></div>'+(t.ml_probability!=null?'<p class="small">Probabilité ML : '+Math.round(t.ml_probability*100)+' % · règles '+t.rules_score+'/100'+(t.anomaly?' · anomalie détectée':'')+'</p>':'')+'<h3 style="color:var(--mut);font-size:12px;text-transform:uppercase">Facteurs de risque</h3>'+why(t)+'<p><b>Recommandation : </b>'+esc(t.recommendation||adv(t.level))+'</p><p class="small">Nouveau bénéficiaire : '+(t.new_beneficiary?"oui":"non")+' · Nouvel appareil : '+(t.new_device?"oui":"non")+' · Transactions/60 min : '+t.tx_last_hour+'</p><button class="a ok" data-act="allow">Valider</button><button class="a bl" data-act="block">Bloquer</button>';
- $("dr").classList.add("on");sg(t.score);
- $("closeDr").onclick=cl;
- $("dr").querySelectorAll("[data-act]").forEach(function(b){b.onclick=function(){t.decision=b.getAttribute("data-act");details(t);rows()}});
-}
-document.addEventListener("click",function(e){var r=e.target.closest("[data-k]");if(r&&r.getAttribute("data-k")){var t=find(r.getAttribute("data-k"));if(t)details(t)}});
-
-/* ---------- navigation ---------- */
-var T={dash:["Tableau de bord","Surveillance en temps réel des transactions"],tx:["Transactions","Cliquez sur une ligne pour voir le détail et décider"],an:["Analyser","Testez le moteur de détection sur une transaction"],batch:["Import CSV","Scorez un lot de transactions avec le modèle"],guide:["Guide & API","Tester, comprendre et déployer Sentinel"]};
-function show(id){for(var k in T)$(k).classList.toggle("on",k===id);[].forEach.call(document.querySelectorAll(".nv"),function(b){b.classList.toggle("on",b.getAttribute("data-p")===id)});$("ttl").textContent=T[id][0];$("sub").textContent=T[id][1];cl();try{location.hash=id}catch(e){}}
-[].forEach.call(document.querySelectorAll(".nv"),function(b){b.onclick=function(){show(b.getAttribute("data-p"))}});
-
-/* ---------- simulateur ---------- */
-function setF(m,h,v,p,b,d){$("am").value=m;$("ah").value=h;$("av").value=v;$("ac").value=p;$("ab").checked=b;$("ad").checked=d;$("go").click()}
-$("p1").onclick=function(){setF(75000,14,1,"Mali",false,false)};$("p2").onclick=function(){setF(1800000,22,2,"France",true,false)};$("p3").onclick=function(){setF(7500000,3,5,"Pays sous surveillance",true,true)};
-function showRes(x,src,latency){$("res").dataset.done="1";$("res").innerHTML='<h3>Résultat de l’analyse</h3>'+gauge(x.score,x.level)+'<div><span class="tag '+cls(x.level)+'" style="font-size:14px">'+x.level+'</span> <span class="tag '+cls(x.level)+'" style="opacity:.85">'+(x.decision==="block"?"Bloquer":x.decision==="allow"?"Valider":"Vérifier")+'</span></div>'+(x.ml_probability!=null?'<p class="small">Probabilité de fraude du modèle : '+Math.round(x.ml_probability*100)+' % · règles '+x.rules_score+'/100'+(x.anomaly?' · anomalie détectée':'')+'</p>':'')+'<div style="text-align:left"><b>Facteurs détectés</b>'+why(x)+'<p><b>Recommandation : </b>'+esc(x.recommendation||adv(x.level))+'</p></div><small class="small">Source : '+esc(src)+(latency?' · '+latency+' ms':'')+'</small>';sg(x.score)}
-$("go").onclick=function(){
- var t={amount:+$("am").value||0,hour:Math.max(0,Math.min(23,+$("ah").value||0)),country:$("ac").value,tx_last_hour:Math.max(0,+$("av").value||0),new_beneficiary:$("ab").checked,new_device:$("ad").checked};
- var local=localScore(t);showRes(local,"règles métier locales");
- if(!API_ONLINE){setOnline(false);return}
- var t0=performance.now();
- scoreRemote(t).then(function(d){var x=Object.assign({},d);showRes(x,"API Sentinel (règles + Random Forest + Isolation Forest)",Math.round(performance.now()-t0))})
- .catch(function(){showRes(local,"règles métier locales (API indisponible)")});
+"use strict";
+const REGION_FALLBACK = ["Bamako","Kayes","Koulikoro","Sikasso","Ségou","Mopti","Tombouctou","Gao","Kidal","Taoudénit","Ménaka","Nioro","Kita","Dioïla","Nara","Bougouni","Koutiala","San","Douentza","Bandiagara"];
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
+const state = {
+  online: false,
+  demo: location.hostname.endsWith("github.io"),
+  regions: REGION_FALLBACK.slice(),
+  dashboard: null,
+  clients: [],
+  ledger: [],
+  imports: [],
+  pending: null,
+  page: "dashboard",
+  busy: false,
 };
 
-/* ---------- import CSV ---------- */
-var CSV_HEADERS=["transaction_id","client","amount","hour","country","new_beneficiary","new_device","tx_last_hour"];
-var ALIASES={transaction_id:["transaction_id","id","reference","référence"],client:["client","nom","customer"],amount:["amount","montant","montant_fcfa"],hour:["hour","heure"],country:["country","pays"],new_beneficiary:["new_beneficiary","nouveau_beneficiaire","nouveau_bénéficiaire"],new_device:["new_device","nouvel_appareil"],tx_last_hour:["tx_last_hour","transactions_derniere_heure","velocite","vélocité"],label:["label","fraude","is_fraud"]};
-function parseCSV(text){var rows=[],row=[],cell="",q=false;text=text.replace(/^\uFEFF/,"");for(var i=0;i<text.length;i++){var c=text[i];if(q){if(c==='"'){if(text[i+1]==='"'){cell+='"';i++}else q=false}else cell+=c}else{if(c==='"')q=true;else if(c===","){row.push(cell);cell=""}else if(c==="\n"||c==="\r"){if(c==="\r"&&text[i+1]==="\n")i++;row.push(cell);cell="";if(row.some(function(x){return x!==""}))rows.push(row);row=[]}else cell+=c}}if(cell!==""||row.length){row.push(cell);if(row.some(function(x){return x!==""}))rows.push(row)}return rows}
-function normBool(v){return /^(1|true|vrai|oui|yes|y)$/i.test(String(v||"").trim())}
-function csvToTx(rows){
- if(rows.length<2)throw new Error("Fichier vide ou sans ligne de données.");
- var head=rows[0].map(function(h){return String(h).trim().toLowerCase()});
- var idx={};for(var k in ALIASES){idx[k]=-1;ALIASES[k].forEach(function(a){var p=head.indexOf(a.toLowerCase());if(idx[k]<0&&p>-1)idx[k]=p})}
- if(idx.amount<0||idx.hour<0||idx.country<0)throw new Error("Colonnes obligatoires manquantes : amount, hour, country.");
- var out=[];for(var i=1;i<rows.length;i++){var r=rows[i];if(!r||r.join("").trim()==="")continue;
-  var t={transaction_id:(idx.transaction_id>-1?r[idx.transaction_id]:"")||("CSV-"+(i)),client:(idx.client>-1?r[idx.client]:"")||"",amount:parseFloat(String(r[idx.amount]).replace(/\s/g,"").replace(",",".")),hour:parseInt(r[idx.hour],10),country:String(r[idx.country]||"").trim(),new_beneficiary:normBool(idx.new_beneficiary>-1?r[idx.new_beneficiary]:false),new_device:normBool(idx.new_device>-1?r[idx.new_device]:false),tx_last_hour:parseInt((idx.tx_last_hour>-1?r[idx.tx_last_hour]:0)||0,10),label:idx.label>-1?r[idx.label]:undefined};
-  if(isNaN(t.amount)||isNaN(t.hour))throw new Error("Ligne "+(i+1)+" : montant ou heure invalide.");
-  out.push(t);if(out.length>=5000)break}
- if(!out.length)throw new Error("Aucune transaction valide trouvée.");
- return out}
-
-var LAST_RESULTS=null;
-function runBatch(txs){
- var msg=$("batchMsg");msg.textContent="Analyse de "+txs.length+" transactions…";
- api("/api/predict/batch",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({transactions:txs})})
- .then(function(res){
-  LAST_RESULTS=res.results.map(function(r,i){return Object.assign({},txs[i],r)});
-  var s=res.summary;msg.textContent=res.count+" transactions analysées en "+res.processing_ms+" ms.";
-  $("batchSummary").innerHTML=[["Transactions",s.count,"#7c83ff"],["Alertes",s.alerts,"#fbbf24"],["Critiques",s.critical,"#fb5a6b"],["Score moyen",s.average_score,"#22d3ee"]].map(function(k){return '<div class="card kpi" style="--g:'+k[2]+'"><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join("");
-  $("batchTableWrap").style.display="";$("dl").disabled=false;
-  $("batchRows").innerHTML=LAST_RESULTS.slice(0,200).map(function(r){return '<tr><td><b>'+esc(r.transaction_id)+'</b></td><td>'+esc(r.client||"—")+'</td><td>'+fmt(r.amount)+'</td><td>'+esc(r.country)+'</td><td><span class="bar"><i style="width:'+r.score+'%;background:'+col(r.level)+'"></i></span>'+r.score+'</td><td><span class="tag '+cls(r.level)+'">'+r.level+'</span></td><td>'+esc((r.reasons||[]).slice(0,2).join(" · ")||"—")+'</td></tr>'}).join("");
- }).catch(function(e){
-  msg.textContent="API indisponible — analyse locale des règles (sans Machine Learning).";
-  LAST_RESULTS=txs.map(function(t){return Object.assign({},t,localScore(t))});
-  var crit=LAST_RESULTS.filter(function(r){return r.level==="Critique"}).length;
-  $("batchSummary").innerHTML=[["Transactions",LAST_RESULTS.length,"#7c83ff"],["Alertes",LAST_RESULTS.filter(function(r){return r.level!=="Normale"}).length,"#fbbf24"],["Critiques",crit,"#fb5a6b"],["Score moyen",Math.round(LAST_RESULTS.reduce(function(a,r){return a+r.score},0)/LAST_RESULTS.length),"#22d3ee"]].map(function(k){return '<div class="card kpi" style="--g:'+k[2]+'"><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join("");
-  $("batchTableWrap").style.display="";$("dl").disabled=false;
-  $("batchRows").innerHTML=LAST_RESULTS.slice(0,200).map(function(r){return '<tr><td><b>'+esc(r.transaction_id)+'</b></td><td>'+esc(r.client||"—")+'</td><td>'+fmt(r.amount)+'</td><td>'+esc(r.country)+'</td><td>'+r.score+'</td><td><span class="tag '+cls(r.level)+'">'+r.level+'</span></td><td>'+esc((r.reasons||[]).slice(0,2).join(" · ")||"—")+'</td></tr>'}).join("");
- });
+function esc(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-function handleFile(file){if(!file)return;var r=new FileReader();r.onload=function(){try{var txs=csvToTx(parseCSV(String(r.result)));runBatch(txs)}catch(e){$("batchMsg").textContent="Erreur : "+e.message}};r.readAsText(file)}
-$("drop").onclick=function(){$("csv").click()};
-$("csv").onchange=function(){handleFile(this.files[0])};
-["dragenter","dragover"].forEach(function(ev){$("drop").addEventListener(ev,function(e){e.preventDefault();$("drop").classList.add("over")})});
-["dragleave","drop"].forEach(function(ev){$("drop").addEventListener(ev,function(e){e.preventDefault();$("drop").classList.remove("over")})});
-$("drop").addEventListener("drop",function(e){handleFile(e.dataTransfer.files[0])});
-$("tpl").onclick=function(){var csv="transaction_id,client,amount,hour,country,new_beneficiary,new_device,tx_last_hour\nTX-1,Aminata Diarra,75000,14,Mali,false,false,1\nTX-2,Moussa Keïta,1800000,22,France,true,false,2\nTX-3,Fatoumata Sow,7500000,3,Pays sous surveillance,true,true,5\n";download("modele_sentinel.csv",csv,"text/csv")};
-$("demoCsv").onclick=function(){var csv="transaction_id,client,amount,hour,country,new_beneficiary,new_device,tx_last_hour\nTX-101,Awa Traoré,75000,14,Mali,false,false,1\nTX-102,Seydou Camara,520000,9,Sénégal,false,false,2\nTX-103,Oumar Bah,1800000,22,France,true,false,2\nTX-104,Kadiatou Maïga,6400000,3,Dubaï,true,true,4\nTX-105,Ibrahim Coulibaly,9800000,1,Pays sous surveillance,true,true,6\nTX-106,Mariam Sidibé,2400000,3,Côte d’Ivoire,true,true,5\n";download("exemple_sentinel.csv",csv,"text/csv");runBatch(csvToTx(parseCSV(csv)))};
-$("dl").onclick=function(){if(!LAST_RESULTS)return;var head="transaction_id,client,amount,hour,country,score,level,decision,ml_probability,anomaly,reasons\n";var lines=LAST_RESULTS.map(function(r){return [r.transaction_id,r.client,r.amount,r.hour,r.country,r.score,r.level,r.decision,r.ml_probability==null?"":r.ml_probability,r.anomaly,(r.reasons||[]).join(" | ")].map(function(v){v=String(v==null?"":v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}).join(",")});download("resultats_sentinel.csv",head+lines.join("\n"),"text/csv")};
-function download(name,content,type){var b=new Blob([content],{type:type+";charset=utf-8"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(u)},1000)}
+function money(value) {
+  return new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(Number(value || 0)) + " FCFA";
+}
+function shortDate(value) {
+  if (!value) return "—";
+  const d = new Date(String(value).length <= 10 ? value + "T12:00:00" : value);
+  if (Number.isNaN(d.getTime())) return String(value).slice(0, 10);
+  return d.toLocaleDateString("fr-FR", { day: "2-digit", month: "short", year: "numeric" });
+}
+function initials(name) {
+  return String(name || "?").split(/\s+/).filter(Boolean).slice(0, 2).map((p) => p[0]).join("").toUpperCase();
+}
+function badge(level) {
+  const cls = level === "Critique" ? "bad" : level === "Suspecte" ? "warn" : "ok";
+  return `<span class="badge ${cls}">${esc(level || "Normale")}</span>`;
+}
+function empty(title, text) {
+  return `<div class="empty"><b>${esc(title)}</b>${esc(text || "")}</div>`;
+}
+function toast(message, type = "") {
+  const node = document.createElement("div");
+  node.className = "toast " + type;
+  node.textContent = message;
+  $("#toast").appendChild(node);
+  setTimeout(() => node.remove(), 4200);
+}
+function setOnline(online, message = "") {
+  state.online = online;
+  $("#statusDot").className = "dot" + (online ? "" : " off");
+  $("#statusText").textContent = online ? "API connectée" : (state.demo ? "Démo statique" : "API hors ligne");
+  const banner = $("#offlineBanner");
+  if (online) {
+    banner.className = "banner";
+    banner.textContent = "";
+  } else {
+    banner.className = "banner show";
+    banner.innerHTML = state.demo
+      ? "<b>Mode démonstration statique.</b> Les données ne sont pas enregistrées. Le simulateur fonctionne avec les règles locales ; pour la vraie application, lancez le serveur ou utilisez le lien Render."
+      : "<b>API non connectée.</b> " + esc(message || "Démarrez le serveur puis cliquez sur Actualiser. Les écritures sont désactivées.");
+  }
+}
+async function api(path, options = {}) {
+  if (state.demo) throw new Error("Mode démonstration statique.");
+  const opts = { ...options, headers: { "Content-Type": "application/json", ...(options.headers || {}) } };
+  let res;
+  try {
+    res = await fetch(path, opts);
+  } catch (err) {
+    setOnline(false, "Impossible de joindre le serveur.");
+    throw new Error("Serveur injoignable. Vérifiez que l'application est démarrée.");
+  }
+  if (!res.ok) {
+    let detail = "";
+    try { const body = await res.json(); detail = body.detail || JSON.stringify(body); } catch (_) { detail = await res.text(); }
+    throw new Error(detail || ("Erreur " + res.status));
+  }
+  const type = res.headers.get("content-type") || "";
+  return type.includes("application/json") ? res.json() : res.text();
+}
+function openSheet(html) {
+  $("#sheet").innerHTML = html;
+  $("#modal").classList.add("show");
+  document.body.style.overflow = "hidden";
+}
+function closeSheet() {
+  $("#modal").classList.remove("show");
+  $("#sheet").innerHTML = "";
+  document.body.style.overflow = "";
+}
+function fillRegionSelects() {
+  const options = state.regions.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+  ["#clientRegionFilter", "#txRegionFilter"].forEach((sel) => {
+    const node = $(sel);
+    if (!node) return;
+    const current = node.value;
+    node.innerHTML = `<option value="">Toutes les régions</option>` + options;
+    if (current) node.value = current;
+  });
+  const sim = $("#simRegion");
+  if (sim) { const current = sim.value; sim.innerHTML = options; if (current) sim.value = current; }
+  const guide = $("#guideRegions");
+  if (guide) guide.textContent = state.regions.join(" · ");
+}
+function optionsForRegions(selected) {
+  return state.regions.map((r) => `<option value="${esc(r)}"${r === selected ? " selected" : ""}>${esc(r)}</option>`).join("");
+}
 
-/* ---------- thème, pause, démarrage ---------- */
-var THEMES=["auto","dark","light"],TI={auto:"🌓",dark:"🌙",light:"☀️"};
-var th=localStorage.getItem("sentinel-theme")||"auto";if(th!=="auto")document.documentElement.dataset.theme=th;$("th").textContent=TI[th];
-$("th").onclick=function(){th=THEMES[(THEMES.indexOf(th)+1)%3];localStorage.setItem("sentinel-theme",th);if(th==="auto")delete document.documentElement.dataset.theme;else document.documentElement.dataset.theme=th;$("th").textContent=TI[th]};
-$("pz").onclick=function(){paused=!paused;if(paused){clearInterval(iv);$("pz").textContent="▶ Reprendre";$("st").textContent="En pause"}else{iv=setInterval(tick,4000);$("pz").textContent="⏸ Pause";$("st").textContent=API_ONLINE?"API connectée":"Mode démo (règles locales)"}};
-$("q").oninput=rows;$("f").onchange=rows;
-boot();loadInitial();iv=setInterval(tick,4000);
-var hh=(location.hash||"").replace("#","");if(T[hh])show(hh);
+async function loadRegions() {
+  if (state.demo) { fillRegionSelects(); return; }
+  try {
+    const body = await api("/api/regions");
+    if (body && Array.isArray(body.regions)) state.regions = body.regions.map((r) => r.name || r);
+  } catch (_) { /* on garde la liste locale */ }
+  fillRegionSelects();
+}
+
+function navigate(page) {
+  state.page = page;
+  $$(".nav button").forEach((b) => b.classList.toggle("active", b.dataset.page === page));
+  $$(".page").forEach((p) => p.classList.toggle("active", p.id === "page-" + page));
+  const titles = {
+    dashboard: ["Tableau de bord", "Vue d'ensemble — rien ne se met à jour tout seul."],
+    clients: ["Clients", "Fiches, salaires, coordonnées et profil de risque."],
+    transactions: ["Transactions", "Revenus, dépenses et score de fraude de chaque opération."],
+    import: ["Import CSV", "Aperçu avant enregistrement, doublons ignorés."],
+    simulator: ["Simulateur", "Tester une transaction avec le moteur de détection."],
+    guide: ["Guide", "Utilisation, import CSV et API."],
+  };
+  const [title, subtitle] = titles[page] || titles.dashboard;
+  $("#title").textContent = title;
+  $("#subtitle").textContent = subtitle;
+  if (page === "guide") fillRegionSelects();
+}
+
+async function refreshAll(silent = false) {
+  if (state.busy) return;
+  if (state.demo) {
+    state.dashboard = null; state.clients = []; state.ledger = []; state.imports = [];
+    renderAll(); setOnline(false); return;
+  }
+  state.busy = true;
+  const btn = $("#refreshBtn");
+  btn.disabled = true; btn.textContent = "↻ Chargement…";
+  try {
+    const [dashboard, clients, ledger, imports] = await Promise.all([
+      api("/api/dashboard"),
+      api("/api/clients?limit=5000"),
+      api("/api/ledger?limit=5000"),
+      api("/api/imports?limit=30"),
+    ]);
+    state.dashboard = dashboard;
+    state.clients = clients.clients || [];
+    state.ledger = ledger.transactions || [];
+    state.imports = imports.imports || [];
+    setOnline(true);
+    renderAll();
+    if (!silent) toast("Affichage actualisé.", "ok");
+  } catch (err) {
+    setOnline(false, err.message);
+    renderAll();
+    if (!silent) toast(err.message, "err");
+  } finally {
+    state.busy = false;
+    btn.disabled = false; btn.textContent = "↻ Actualiser";
+  }
+}
+
+/* ------------------------------------------------------------------ dashboard */
+function renderDashboard() {
+  const d = state.dashboard;
+  const clients = d ? d.clients : { count: 0, salary_total: 0 };
+  const tx = d ? d.transactions : { tx_count: 0, expenses: 0, income: 0, alerts: 0, critical: 0 };
+  const real = d ? d.realisations : { count: 0, total: 0 };
+  const kpis = [
+    ["Clients", clients.count, "fiches enregistrées"],
+    ["Salaires cumulés", money(clients.salary_total), "masse salariale"],
+    ["Transactions", tx.tx_count, "opérations enregistrées"],
+    ["Alertes", tx.alerts, tx.critical + " critique(s)"],
+    ["Dépenses", money(tx.expenses), "sorties cumulées"],
+    ["Réalisations", money(real.total), real.count + " réalisation(s)"],
+  ];
+  $("#kpis").innerHTML = kpis.map(([label, value, note]) =>
+    `<div class="kpi"><span>${esc(label)}</span><b>${esc(value)}</b><small>${esc(note)}</small></div>`
+  ).join("");
+
+  const recent = d ? (d.recent_transactions || []) : [];
+  $("#dashTransactions").innerHTML = recent.length ? `
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Client</th><th class="num">Montant</th><th>Région</th><th>Niveau</th></tr></thead><tbody>
+    ${recent.map((t) => `<tr onclick="openClient(${Number(t.client_id)})" style="cursor:pointer">
+      <td>${esc(shortDate(t.occurred_at))}</td><td>${esc(t.client_name || "")}${t.client_company ? `<br><small class="hint">${esc(t.client_company)}</small>` : ""}</td>
+      <td class="num">${esc(money(t.amount))}</td><td>${esc(t.region || "Bamako")}</td><td>${badge(t.level)}</td></tr>`).join("")}
+    </tbody></table></div>` : empty("Aucune transaction", "Ajoutez une transaction ou importez un CSV pour voir les scores.");
+
+  const risk = d ? (d.top_risk || []) : [];
+  $("#dashRisk").innerHTML = risk.length ? `<div class="list">${risk.map((c) => `
+    <div class="list-item" onclick="openClient(${Number(c.id)})" style="cursor:pointer">
+      <div class="avatar">${esc(initials(c.name))}</div>
+      <div><b>${esc(c.name)}</b><small>${esc(c.company || "Sans entreprise")} · ${Number(c.tx_count || 0)} tx</small></div>
+      <div style="text-align:right;flex:none"><b>${Number(c.risk_score || 0).toFixed(1)}</b><br>${badge(c.level)}</div>
+    </div>`).join("")}</div>` : empty("Aucun client à surveiller", "Ajoutez des clients pour calculer leur profil de risque.");
+
+  const regions = d ? (d.regions || []) : [];
+  const max = Math.max(1, ...regions.map((r) => Number(r.count || 0)));
+  $("#dashRegions").innerHTML = regions.length ? regions.map((r) => `
+    <div class="region-row"><span title="${esc(r.region)}">${esc(r.region || "Bamako")}</span>
+    <div class="bar"><i style="width:${Math.max(3, Math.round(Number(r.count || 0) / max * 100))}%"></i></div>
+    <em>${Number(r.count || 0)}</em></div>`).join("")
+    : `<p class="hint">Aucune transaction : la répartition par région apparaîtra ici.</p>`;
+
+  const imports = d ? (d.recent_imports || []) : [];
+  $("#dashSide").innerHTML = `
+    <div class="stat-line"><span>Réalisations enregistrées</span><b>${Number(real.count || 0)}</b></div>
+    <div class="stat-line"><span>Montant des réalisations</span><b>${esc(money(real.total))}</b></div>
+    <div class="stat-line"><span>Dernier import</span><b>${imports[0] ? esc(imports[0].filename || imports[0].kind) : "Aucun"}</b></div>
+    <div class="stat-line"><span>Imports enregistrés</span><b>${Number(state.imports.length || 0)}</b></div>
+    <p class="hint" style="margin-top:10px">Les données restent stables jusqu'au prochain clic sur <b>Actualiser</b>.</p>`;
+  const side = $("#sideFoot");
+  if (d) side.innerHTML = `<b>${Number(clients.count || 0)} client(s)</b><br>${Number(tx.tx_count || 0)} transaction(s) · ${Number(tx.alerts || 0)} alerte(s)`;
+}
+
+/* -------------------------------------------------------------------- clients */
+function filteredClients() {
+  const q = $("#clientSearch").value.trim().toLowerCase();
+  const region = $("#clientRegionFilter").value;
+  return state.clients.filter((c) => {
+    const hay = [c.first_name, c.last_name, c.company, c.position, c.phone, c.email, c.region].join(" ").toLowerCase();
+    return (!q || hay.includes(q)) && (!region || c.region === region);
+  });
+}
+function renderClients() {
+  const list = filteredClients();
+  $("#clientsTable").innerHTML = list.length ? `
+    <div class="table-wrap"><table><thead><tr><th>Client</th><th>Poste / entreprise</th><th>Région</th><th class="num">Salaire</th><th>Transactions</th><th>Risque</th><th></th></tr></thead><tbody>
+    ${list.map((c) => `<tr>
+      <td><b>${esc(c.name || ((c.first_name || "") + " " + (c.last_name || "")).trim())}</b>${c.phone ? `<br><small class="hint">${esc(c.phone)}</small>` : ""}</td>
+      <td>${esc(c.position || "—")}${c.company ? `<br><small class="hint">${esc(c.company)}</small>` : ""}</td>
+      <td>${esc(c.region || "Bamako")}</td>
+      <td class="num">${esc(money(c.salary))}</td>
+      <td>${Number(c.tx_count || 0)}${Number(c.alerts || 0) ? ` · <span class="badge warn">${Number(c.alerts)} alerte(s)</span>` : ""}</td>
+      <td><b>${Number(c.risk_score || 0).toFixed(1)}</b> ${badge(c.level)}</td>
+      <td style="text-align:right"><button class="btn small" onclick="openClient(${Number(c.id)})">Fiche</button></td>
+    </tr>`).join("")}
+    </tbody></table></div>` : empty("Aucun client", state.clients.length ? "Aucun client ne correspond au filtre." : "Cliquez sur « Nouveau client » ou importez un fichier CSV.");
+}
+
+async function openClient(id) {
+  if (!state.online) { toast("Connectez l'API pour ouvrir une fiche.", "err"); return; }
+  try {
+    const bundle = await api("/api/clients/" + id);
+    renderClientDetail(bundle);
+  } catch (err) { toast(err.message, "err"); }
+}
+
+function renderClientDetail(bundle) {
+  const c = bundle.client;
+  const p = bundle.profile;
+  const name = `${c.first_name || ""} ${c.last_name || ""}`.trim() || "Client";
+  const txs = bundle.transactions || [];
+  const real = bundle.realisations || [];
+  openSheet(`
+    <div class="sheet-head">
+      <div class="avatar" style="width:46px;height:46px;font-size:15px">${esc(initials(name))}</div>
+      <div><h2>${esc(name)}</h2><p>${esc(c.position || "Poste non renseigné")}${c.company ? " · " + esc(c.company) : ""}</p></div>
+      <button class="close" onclick="closeSheet()">×</button>
+    </div>
+    <div class="toolbar">
+      <button class="btn primary small" onclick="openTxForm(${Number(c.id)})">+ Transaction</button>
+      <button class="btn small" onclick="openRealForm(${Number(c.id)})">+ Réalisation</button>
+      <button class="btn small" onclick="openClientForm(${Number(c.id)})">Modifier</button>
+      <button class="btn danger small" onclick="deleteClient(${Number(c.id)})">Supprimer</button>
+    </div>
+    <div class="two-col">
+      <div>
+        <div class="score-ring">
+          <div class="big">${Number(p.risk_score || 0).toFixed(1)}<small>score / 100</small></div>
+          <div style="flex:1">${badge(p.level)}
+            <div class="stat-line"><span>Santé financière</span><b>${Number(p.financial_health || 0).toFixed(1)} / 100</b></div>
+            <div class="stat-line"><span>Confiance</span><b>${esc(p.confidence_label || "—")}</b></div>
+            <div class="stat-line"><span>Décision conseillée</span><b>${esc(p.decision || "allow")}</b></div>
+          </div>
+        </div>
+        <div class="card" style="box-shadow:none;padding:12px;margin-bottom:12px">
+          <h3>Informations</h3>
+          <div class="stat-line"><span>Salaire</span><b>${esc(money(c.salary))}</b></div>
+          <div class="stat-line"><span>Région</span><b>${esc(c.region || "Bamako")}</b></div>
+          <div class="stat-line"><span>Ville</span><b>${esc(c.city || "—")}</b></div>
+          <div class="stat-line"><span>Téléphone</span><b>${esc(c.phone || "—")}</b></div>
+          <div class="stat-line"><span>E-mail</span><b>${esc(c.email || "—")}</b></div>
+          <div class="stat-line"><span>Embauche</span><b>${esc(shortDate(c.hired_at))}</b></div>
+          ${c.notes ? `<div class="stat-line"><span>Notes</span><b>${esc(c.notes)}</b></div>` : ""}
+        </div>
+      </div>
+      <div>
+        <div class="card" style="box-shadow:none;padding:12px;margin-bottom:12px">
+          <h3>Indicateurs financiers</h3>
+          <div class="stat-line"><span>Revenus enregistrés</span><b>${esc(money(p.metrics.income_total))}</b></div>
+          <div class="stat-line"><span>Dépenses enregistrées</span><b>${esc(money(p.metrics.expenses_total))}</b></div>
+          <div class="stat-line"><span>Épargne estimée</span><b>${esc(money(p.metrics.balance))}</b></div>
+          <div class="stat-line"><span>Alertes / critiques</span><b>${Number(p.metrics.alerts || 0)} / ${Number(p.metrics.critical || 0)}</b></div>
+          <div class="stat-line"><span>Score moyen des dépenses</span><b>${Number(p.metrics.avg_tx_score || 0).toFixed(1)}</b></div>
+        </div>
+        <div class="card" style="box-shadow:none;padding:12px">
+          <h3>Facteurs de risque</h3>
+          <div class="factors">${(p.factors || []).map((f) => `<div class="factor ${esc(f.tone)}"><b>${f.tone === "good" ? "✓" : f.tone === "bad" ? "!" : "•"}</b><span>${esc(f.label)}</span></div>`).join("") || `<p class="hint">Aucun facteur pour le moment.</p>`}</div>
+        </div>
+      </div>
+    </div>
+    <h3 style="margin:18px 0 8px">Transactions (${txs.length})</h3>
+    ${txs.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th class="num">Montant</th><th>Sens</th><th>Région</th><th>Score</th><th>Niveau</th></tr></thead><tbody>
+      ${txs.slice(0, 30).map((t) => `<tr><td>${esc(shortDate(t.occurred_at))}</td><td class="num">${esc(money(t.amount))}</td><td>${t.direction === "in" ? "Entrée" : "Sortie"}</td><td>${esc(t.region || "Bamako")}</td><td>${Number(t.score || 0).toFixed(1)}</td><td>${badge(t.level)}</td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="hint">Aucune transaction pour ce client.</p>`}
+    <h3 style="margin:18px 0 8px">Réalisations (${real.length})</h3>
+    ${real.length ? `<div class="table-wrap"><table><thead><tr><th>Date</th><th>Réalisation</th><th>Catégorie</th><th class="num">Montant</th><th>Statut</th></tr></thead><tbody>
+      ${real.map((r) => `<tr><td>${esc(shortDate(r.achieved_at))}</td><td>${esc(r.label)}</td><td>${esc(r.category || "—")}</td><td class="num">${esc(money(r.amount))}</td><td>${esc(r.status || "realise")}</td></tr>`).join("")}
+    </tbody></table></div>` : `<p class="hint">Aucune réalisation enregistrée.</p>`}
+  `);
+}
+
+function openClientForm(id) {
+  const c = id ? state.clients.find((x) => Number(x.id) === Number(id)) : null;
+  const title = c ? "Modifier le client" : "Nouveau client";
+  openSheet(`
+    <div class="sheet-head"><div><h2>${title}</h2><p>Les champs marqués * sont obligatoires.</p></div><button class="close" onclick="closeSheet()">×</button></div>
+    <form id="clientForm">
+      <div class="form-grid">
+        <div><label for="cfFirst">Prénom *</label><input id="cfFirst" required value="${esc(c ? c.first_name : "")}"></div>
+        <div><label for="cfLast">Nom *</label><input id="cfLast" required value="${esc(c ? c.last_name : "")}"></div>
+        <div><label for="cfPosition">Poste</label><input id="cfPosition" value="${esc(c ? c.position : "")}"></div>
+        <div><label for="cfCompany">Entreprise</label><input id="cfCompany" value="${esc(c ? c.company : "")}"></div>
+        <div><label for="cfSalary">Salaire mensuel (FCFA)</label><input id="cfSalary" type="number" min="0" step="500" value="${Number(c ? c.salary : 0)}"></div>
+        <div><label for="cfPhone">Téléphone</label><input id="cfPhone" value="${esc(c ? c.phone : "")}"></div>
+        <div><label for="cfEmail">E-mail</label><input id="cfEmail" type="email" value="${esc(c ? c.email : "")}"></div>
+        <div><label for="cfRegion">Région du Mali *</label><select id="cfRegion" required>${optionsForRegions(c ? c.region : "Bamako")}</select></div>
+        <div><label for="cfCity">Ville</label><input id="cfCity" value="${esc(c ? c.city : "")}"></div>
+        <div><label for="cfHired">Date d'embauche</label><input id="cfHired" type="date" value="${esc(c && c.hired_at ? String(c.hired_at).slice(0,10) : "")}"></div>
+        <div class="full"><label for="cfNotes">Notes</label><textarea id="cfNotes">${esc(c ? c.notes : "")}</textarea></div>
+      </div>
+      <div class="actions"><button class="btn primary" type="submit">Enregistrer</button><button class="btn" type="button" onclick="closeSheet()">Annuler</button></div>
+    </form>
+  `);
+  $("#clientForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const payload = {
+      first_name: $("#cfFirst").value.trim(), last_name: $("#cfLast").value.trim(),
+      position: $("#cfPosition").value.trim(), company: $("#cfCompany").value.trim(),
+      salary: Number($("#cfSalary").value || 0), phone: $("#cfPhone").value.trim(),
+      email: $("#cfEmail").value.trim(), region: $("#cfRegion").value,
+      city: $("#cfCity").value.trim(), hired_at: $("#cfHired").value || null,
+      notes: $("#cfNotes").value.trim(),
+    };
+    try {
+      if (!state.online) throw new Error("API non connectée.");
+      if (c) await api("/api/clients/" + c.id, { method: "PUT", body: JSON.stringify(payload) });
+      else await api("/api/clients", { method: "POST", body: JSON.stringify(payload) });
+      closeSheet(); toast(c ? "Client modifié." : "Client créé.", "ok"); await refreshAll(true);
+      if (c) openClient(c.id);
+    } catch (err) { toast(err.message, "err"); }
+  });
+}
+
+async function deleteClient(id) {
+  if (!confirm("Supprimer ce client et toutes ses transactions ?")) return;
+  try { await api("/api/clients/" + id, { method: "DELETE" }); closeSheet(); toast("Client supprimé.", "ok"); await refreshAll(true); }
+  catch (err) { toast(err.message, "err"); }
+}
+
+function transactionFields(region) {
+  return `
+    <div class="form-grid">
+      <div><label for="tfDate">Date</label><input id="tfDate" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+      <div><label for="tfAmount">Montant (FCFA) *</label><input id="tfAmount" type="number" min="0" step="500" required></div>
+      <div><label for="tfDirection">Sens</label><select id="tfDirection"><option value="out">Sortie (dépense)</option><option value="in">Entrée (revenu)</option></select></div>
+      <div><label for="tfRegion">Région</label><select id="tfRegion">${optionsForRegions(region)}</select></div>
+      <div><label for="tfHour">Heure (0–23)</label><input id="tfHour" type="number" min="0" max="23" value="12"></div>
+      <div><label for="tfCategory">Catégorie</label><input id="tfCategory" placeholder="courses, loyer, salaire…"></div>
+      <div class="full"><label for="tfDescription">Description</label><input id="tfDescription" placeholder="Marché de Bamako, virement…"></div>
+      <div><label for="tfVelocity">Transactions sur 60 min</label><input id="tfVelocity" type="number" min="0" max="500" value="1"></div>
+      <div><label>&nbsp;</label><div class="check"><input type="checkbox" id="tfBenef"><label for="tfBenef">Nouveau bénéficiaire</label></div></div>
+      <div class="full"><div class="check"><input type="checkbox" id="tfDevice"><label for="tfDevice">Nouvel appareil</label></div></div>
+    </div>`;
+}
+function readTransactionFields() {
+  return {
+    amount: Number($("#tfAmount").value || 0), direction: $("#tfDirection").value,
+    region: $("#tfRegion").value, occurred_at: $("#tfDate").value,
+    hour: Number($("#tfHour").value || 12), category: $("#tfCategory").value.trim(),
+    description: $("#tfDescription").value.trim(), new_beneficiary: $("#tfBenef").checked,
+    new_device: $("#tfDevice").checked, tx_last_hour: Number($("#tfVelocity").value || 0),
+  };
+}
+function openTxForm(clientId) {
+  const c = state.clients.find((x) => Number(x.id) === Number(clientId));
+  if (!c) { toast("Client introuvable.", "err"); return; }
+  openSheet(`
+    <div class="sheet-head"><div><h2>Nouvelle transaction</h2><p>${esc((c.first_name || "") + " " + (c.last_name || ""))} · ${esc(c.company || "")}</p></div><button class="close" onclick="closeSheet()">×</button></div>
+    <form id="txForm">${transactionFields(c.region || "Bamako")}
+      <div class="actions"><button class="btn primary" type="submit">Enregistrer et analyser</button><button class="btn" type="button" onclick="closeSheet()">Annuler</button></div>
+    </form>`);
+  $("#txForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const payload = readTransactionFields();
+    try {
+      if (!state.online) throw new Error("API non connectée.");
+      const res = await api(`/api/clients/${clientId}/transactions`, { method: "POST", body: JSON.stringify(payload) });
+      closeSheet();
+      toast(res.created ? `Transaction enregistrée : score ${Number(res.transaction.score).toFixed(1)} (${res.transaction.level}).` : res.message, res.created ? "ok" : "");
+      await refreshAll(true);
+      if (res.created) openClient(clientId);
+    } catch (err) { toast(err.message, "err"); }
+  });
+}
+function openStandaloneTxForm() {
+  if (!state.clients.length) { toast("Créez d'abord un client.", "err"); return; }
+  const options = state.clients.map((c) => `<option value="${Number(c.id)}">${esc((c.first_name || "") + " " + (c.last_name || ""))} — ${esc(c.company || "sans entreprise")}</option>`).join("");
+  openSheet(`
+    <div class="sheet-head"><div><h2>Nouvelle transaction</h2><p>Choisissez le client puis saisissez l'opération.</p></div><button class="close" onclick="closeSheet()">×</button></div>
+    <form id="standaloneForm">
+      <label for="saClient">Client *</label><select id="saClient" required>${options}</select>
+      ${transactionFields("Bamako")}
+      <div class="actions"><button class="btn primary" type="submit">Enregistrer et analyser</button><button class="btn" type="button" onclick="closeSheet()">Annuler</button></div>
+    </form>`);
+  $("#standaloneForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const clientId = Number($("#saClient").value);
+    try {
+      if (!state.online) throw new Error("API non connectée.");
+      const res = await api(`/api/clients/${clientId}/transactions`, { method: "POST", body: JSON.stringify(readTransactionFields()) });
+      closeSheet();
+      toast(res.created ? `Transaction enregistrée : score ${Number(res.transaction.score).toFixed(1)} (${res.transaction.level}).` : res.message, res.created ? "ok" : "");
+      await refreshAll(true);
+    } catch (err) { toast(err.message, "err"); }
+  });
+}
+function openRealForm(clientId) {
+  const c = state.clients.find((x) => Number(x.id) === Number(clientId));
+  openSheet(`
+    <div class="sheet-head"><div><h2>Nouvelle réalisation</h2><p>${esc(c ? (c.first_name || "") + " " + (c.last_name || "") : "")}</p></div><button class="close" onclick="closeSheet()">×</button></div>
+    <form id="realForm">
+      <div class="form-grid">
+        <div class="full"><label for="rfLabel">Réalisation *</label><input id="rfLabel" required placeholder="Achat véhicule, création d'entreprise…"></div>
+        <div><label for="rfCategory">Catégorie</label><input id="rfCategory" placeholder="mobilité, commerce, éducation…"></div>
+        <div><label for="rfAmount">Montant (FCFA)</label><input id="rfAmount" type="number" min="0" step="500" value="0"></div>
+        <div><label for="rfStatus">Statut</label><select id="rfStatus"><option value="realise">Réalisé</option><option value="en_cours">En cours</option><option value="planifie">Planifié</option></select></div>
+        <div><label for="rfDate">Date</label><input id="rfDate" type="date" value="${new Date().toISOString().slice(0,10)}"></div>
+        <div class="full"><label for="rfNotes">Notes</label><textarea id="rfNotes"></textarea></div>
+      </div>
+      <div class="actions"><button class="btn primary" type="submit">Enregistrer</button><button class="btn" type="button" onclick="closeSheet()">Annuler</button></div>
+    </form>`);
+  $("#realForm").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    try {
+      if (!state.online) throw new Error("API non connectée.");
+      const res = await api(`/api/clients/${clientId}/realisations`, { method: "POST", body: JSON.stringify({
+        label: $("#rfLabel").value.trim(), category: $("#rfCategory").value.trim(),
+        amount: Number($("#rfAmount").value || 0), status: $("#rfStatus").value,
+        achieved_at: $("#rfDate").value || null, notes: $("#rfNotes").value.trim(),
+      }) });
+      closeSheet(); toast(res.created ? "Réalisation enregistrée." : res.message, res.created ? "ok" : "");
+      await refreshAll(true); if (res.created) openClient(clientId);
+    } catch (err) { toast(err.message, "err"); }
+  });
+}
+
+/* ---------------------------------------------------------------- transactions */
+function filteredTransactions() {
+  const q = $("#txSearch").value.trim().toLowerCase();
+  const level = $("#txLevelFilter").value;
+  const region = $("#txRegionFilter").value;
+  return state.ledger.filter((t) => {
+    const hay = [t.client_name, t.client_company, t.description, t.category, t.external_id, t.region].join(" ").toLowerCase();
+    return (!q || hay.includes(q)) && (!level || t.level === level) && (!region || t.region === region);
+  });
+}
+function renderTransactions() {
+  const list = filteredTransactions();
+  const expenses = list.filter((t) => t.direction === "out").reduce((s, t) => s + Number(t.amount || 0), 0);
+  const income = list.filter((t) => t.direction === "in").reduce((s, t) => s + Number(t.amount || 0), 0);
+  const alerts = list.filter((t) => t.level !== "Normale").length;
+  $("#ledgerSummary").innerHTML = `
+    <span class="badge neutral">${list.length} transaction(s)</span>
+    <span class="badge ok">Entrées ${esc(money(income))}</span>
+    <span class="badge warn">Sorties ${esc(money(expenses))}</span>
+    <span class="badge ${alerts ? "bad" : "neutral"}">${alerts} alerte(s)</span>`;
+  $("#transactionsTable").innerHTML = list.length ? `
+    <div class="table-wrap"><table><thead><tr><th>Date</th><th>Client</th><th class="num">Montant</th><th>Sens</th><th>Catégorie</th><th>Région</th><th>Score</th><th>Niveau</th><th>Décision</th><th></th></tr></thead><tbody>
+    ${list.map((t) => `<tr>
+      <td>${esc(shortDate(t.occurred_at))}</td>
+      <td><span style="cursor:pointer" onclick="openClient(${Number(t.client_id)})"><b>${esc(t.client_name || "")}</b></span>${t.description ? `<br><small class="hint">${esc(t.description)}</small>` : ""}</td>
+      <td class="num">${esc(money(t.amount))}</td>
+      <td>${t.direction === "in" ? "Entrée" : "Sortie"}</td>
+      <td>${esc(t.category || "—")}</td>
+      <td>${esc(t.region || "Bamako")}</td>
+      <td><b>${Number(t.score || 0).toFixed(1)}</b></td>
+      <td>${badge(t.level)}</td>
+      <td><select style="max-width:110px;padding:5px 7px" onchange="setDecision(${Number(t.id)}, this.value)">
+        <option value="allow"${t.decision === "allow" ? " selected" : ""}>Autoriser</option>
+        <option value="review"${t.decision === "review" ? " selected" : ""}>Vérifier</option>
+        <option value="block"${t.decision === "block" ? " selected" : ""}>Bloquer</option>
+      </select></td>
+      <td style="text-align:right"><button class="btn danger small" onclick="deleteTransaction(${Number(t.id)})">×</button></td>
+    </tr>`).join("")}
+    </tbody></table></div>` : empty("Aucune transaction", state.ledger.length ? "Aucune transaction ne correspond au filtre." : "Ajoutez une transaction depuis un client ou importez un CSV.");
+}
+async function setDecision(id, decision) {
+  try { await api(`/api/transactions/${id}/decision`, { method: "POST", body: JSON.stringify({ decision }) }); toast("Décision enregistrée.", "ok"); await refreshAll(true); }
+  catch (err) { toast(err.message, "err"); }
+}
+async function deleteTransaction(id) {
+  if (!confirm("Supprimer cette transaction ?")) return;
+  try { await api(`/api/transactions/${id}`, { method: "DELETE" }); toast("Transaction supprimée.", "ok"); await refreshAll(true); }
+  catch (err) { toast(err.message, "err"); }
+}
+
+/* ---------------------------------------------------------------------- import */
+function readFile(file) {
+  if (!file) return;
+  if (!/\.csv$/i.test(file.name) && file.type && !file.type.includes("csv") && !file.type.includes("text")) {
+    toast("Choisissez un fichier CSV.", "err"); return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    $("#csvPaste").value = String(reader.result || "");
+    $("#importResult").innerHTML = `<div class="ok-box"><b>${esc(file.name)}</b> chargé (${Math.round(file.size / 1024)} Ko). Cliquez sur « Analyser le fichier ».</div>`;
+  };
+  reader.onerror = () => toast("Impossible de lire le fichier.", "err");
+  reader.readAsText(file, "utf-8");
+}
+function resetImport() {
+  state.pending = null;
+  $("#csvFile").value = "";
+  $("#csvPaste").value = "";
+  $("#importResult").innerHTML = "";
+}
+async function analyzeImport() {
+  const content = $("#csvPaste").value.trim();
+  if (!content) { toast("Choisissez un fichier ou collez un CSV.", "err"); return; }
+  const filename = ($("#csvFile").files[0] && $("#csvFile").files[0].name) || "colle.csv";
+  const kind = $("#importKind").value;
+  try {
+    if (!state.online) throw new Error("API non connectée.");
+    $("#analyzeBtn").disabled = true;
+    const result = await api("/api/import", { method: "POST", body: JSON.stringify({ content, filename, kind, dry_run: true }) });
+    state.pending = { content, filename, kind, result };
+    renderImportResult(result, false);
+    toast("Aperçu prêt : rien n'a encore été enregistré.", "ok");
+  } catch (err) { toast(err.message, "err"); }
+  finally { $("#analyzeBtn").disabled = false; }
+}
+async function confirmImport() {
+  if (!state.pending) return;
+  const { content, filename, kind } = state.pending;
+  try {
+    $("#analyzeBtn").disabled = true;
+    const result = await api("/api/import", { method: "POST", body: JSON.stringify({ content, filename, kind, dry_run: false }) });
+    state.pending = null;
+    renderImportResult(result, true);
+    toast(`Import terminé : ${result.created} création(s), ${result.updated} mise(s) à jour, ${result.skipped} doublon(s).`, "ok");
+    await refreshAll(true);
+  } catch (err) { toast(err.message, "err"); }
+  finally { $("#analyzeBtn").disabled = false; }
+}
+function importPreviewTable(result) {
+  const rows = result.preview || [];
+  if (!rows.length) return `<p class="hint">Aucune ligne à prévisualiser.</p>`;
+  return `<div class="table-wrap"><table><thead><tr><th>Ligne</th><th>Client</th><th>Date</th><th class="num">Montant</th><th>Région</th><th>Détail</th><th>Score</th><th>Niveau</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td>${esc(r.line)}</td><td>${esc(r.client || "—")}</td><td>${esc(r.date || "—")}</td><td class="num">${r.amount != null ? esc(money(r.amount)) : "—"}</td><td>${esc(r.region || "—")}</td><td>${esc(r.label || r.category || "—")}${r.status ? " · " + esc(r.status) : ""}</td><td>${r.score != null ? Number(r.score).toFixed(1) : "—"}</td><td>${r.level ? badge(r.level) : "—"}</td></tr>`).join("")}
+  </tbody></table></div>`;
+}
+function renderImportResult(result, confirmed) {
+  const mapping = result.mapping || {};
+  const mapped = Object.entries(mapping).map(([field, header]) => `<span class="badge neutral">${esc(header)} → ${esc(field)}</span>`).join(" ");
+  const errors = result.error_details || [];
+  const warnings = result.warnings || [];
+  $("#importResult").innerHTML = `
+    <div class="${confirmed ? "ok-box" : "warn-box"}">
+      <b>${confirmed ? "Import enregistré" : "Aperçu — rien n'est encore enregistré"}</b><br>
+      Type : <b>${esc(result.kind)}</b>${result.detected && result.detected !== result.kind ? ` (détecté : ${esc(result.detected)})` : ""} ·
+      ${Number(result.total || 0)} ligne(s) lue(s) · ${Number(result.ready || 0)} prête(s) ·
+      ${Number(result.created || 0)} création(s) · ${Number(result.updated || 0)} mise(s) à jour · ${Number(result.skipped || 0)} doublon(s) · ${Number(result.errors || 0)} erreur(s)
+    </div>
+    ${mapped ? `<p class="hint"><b>Colonnes reconnues :</b> ${mapped}</p>` : ""}
+    ${result.unmapped && result.unmapped.length ? `<p class="hint"><b>Colonnes ignorées :</b> ${result.unmapped.map(esc).join(", ")}</p>` : ""}
+    ${warnings.length ? `<div class="warn-box">${warnings.map(esc).join("<br>")}</div>` : ""}
+    ${errors.length ? `<div class="err-box"><b>Erreurs :</b><br>${errors.map((e) => `Ligne ${esc(e.line)} : ${esc(e.message)}`).join("<br>")}</div>` : ""}
+    ${importPreviewTable(result)}
+    <div class="actions">
+      ${confirmed
+        ? `<button class="btn" onclick="resetImport()">Nouvel import</button><button class="btn primary" onclick="navigate('clients')">Voir les clients</button>`
+        : `<button class="btn primary" onclick="confirmImport()">Confirmer l'import</button><button class="btn" onclick="resetImport()">Annuler</button>`}
+    </div>`;
+}
+function renderImportHistory() {
+  const list = state.imports || [];
+  $("#importHistory").innerHTML = list.length ? `<div class="list">${list.slice(0, 10).map((item) => `
+    <div class="list-item"><div><b>${esc(item.filename || item.kind)}</b><small>${esc(item.kind)} · ${esc(shortDate(item.created_at))}</small></div>
+    <div style="text-align:right;flex:none"><b>${Number(item.created || 0)}</b><br><small class="hint">${Number(item.errors || 0)} erreur(s)</small></div></div>`).join("")}</div>`
+    : `<p class="hint">Aucun import pour le moment.</p>`;
+}
+
+/* ------------------------------------------------------------------- simulateur */
+function localScore(input) {
+  const factors = [];
+  if (input.amount > 5_000_000) factors.push({ label: "Montant très élevé", points: 35 });
+  else if (input.amount > 1_000_000) factors.push({ label: "Montant élevé", points: 25 });
+  if (input.hour <= 5) factors.push({ label: "Transaction nocturne", points: 15 });
+  if (input.new_beneficiary) factors.push({ label: "Nouveau bénéficiaire", points: 15 });
+  if (input.new_device) factors.push({ label: "Nouvel appareil", points: 10 });
+  if (input.tx_last_hour > 3) factors.push({ label: "Fréquence anormale", points: 20 });
+  const rules = Math.min(100, factors.reduce((s, f) => s + f.points, 0));
+  const score = Math.round(rules * 0.5 * 10) / 10;
+  const level = score >= 65 ? "Critique" : score >= 35 ? "Suspecte" : "Normale";
+  return {
+    score, level, rules_score: rules, ml_probability: null, anomaly: false,
+    decision: level === "Critique" ? "block" : level === "Suspecte" ? "review" : "allow",
+    factors, breakdown: { rules: Math.round(rules * 0.5 * 10) / 10, ml: 0, anomaly: 0 },
+    reasons: factors.map((f) => `${f.label} (+${f.points})`),
+    recommendation: level === "Critique" ? "Bloquer et contacter le client." : level === "Suspecte" ? "Vérification manuelle requise." : "Valider automatiquement.",
+  };
+}
+async function simulate() {
+  const input = {
+    amount: Number($("#simAmount").value || 0),
+    hour: Number($("#simHour").value || 0),
+    country: "Mali",
+    region: $("#simRegion").value,
+    new_beneficiary: $("#simBenef").checked,
+    new_device: $("#simDevice").checked,
+    tx_last_hour: Number($("#simVelocity").value || 0),
+  };
+  let result;
+  try {
+    if (state.online) {
+      result = await api("/api/predict", { method: "POST", body: JSON.stringify(input) });
+    } else {
+      result = localScore(input);
+      result.offline = true;
+    }
+  } catch (err) {
+    result = localScore(input);
+    result.offline = true;
+    toast("Score calculé avec les règles locales (API indisponible).", "");
+  }
+  const cls = result.level === "Critique" ? "bad" : result.level === "Suspecte" ? "warn" : "ok";
+  $("#simResult").innerHTML = `
+    <div class="score-ring">
+      <div class="big">${Number(result.score || 0).toFixed(1)}<small>score / 100</small></div>
+      <div style="flex:1"><span class="badge ${cls}">${esc(result.level)}</span>
+        <div class="stat-line"><span>Décision</span><b>${esc(result.decision)}</b></div>
+        <div class="stat-line"><span>Règles métier</span><b>${Number(result.rules_score || 0)}/100</b></div>
+        <div class="stat-line"><span>Probabilité ML</span><b>${result.ml_probability != null ? (Number(result.ml_probability) * 100).toFixed(1) + " %" : "non disponible"}</b></div>
+        <div class="stat-line"><span>Profil atypique</span><b>${result.anomaly ? "oui" : "non"}</b></div>
+      </div>
+    </div>
+    <p class="hint"><b>Recommandation :</b> ${esc(result.recommendation || "")}${result.offline ? " — mode règles locales (API non connectée)." : ""}</p>
+    <h3 style="margin:14px 0 6px">Explication du score</h3>
+    <div class="factors">
+      ${(result.factors || []).map((f) => `<div class="factor"><b>+${Number(f.points || 0)}</b><span>${esc(f.label)}</span></div>`).join("") || `<div class="factor"><b>0</b><span>Aucun facteur de risque détecté.</span></div>`}
+    </div>
+    <div class="stat-line" style="margin-top:10px"><span>Règles</span><b>${Number((result.breakdown || {}).rules || 0).toFixed(1)}</b></div>
+    <div class="stat-line"><span>Modèle ML</span><b>${Number((result.breakdown || {}).ml || 0).toFixed(1)}</b></div>
+    <div class="stat-line"><span>Bonus anomalie</span><b>${Number((result.breakdown || {}).anomaly || 0).toFixed(1)}</b></div>`;
+}
+function applyScenario(name) {
+  const presets = {
+    normal: { amount: 75000, hour: 14, velocity: 1, benef: false, device: false },
+    suspect: { amount: 1_800_000, hour: 22, velocity: 3, benef: true, device: false },
+    critique: { amount: 7_500_000, hour: 3, velocity: 6, benef: true, device: true },
+  };
+  const p = presets[name] || presets.normal;
+  $("#simAmount").value = p.amount; $("#simHour").value = p.hour;
+  $("#simVelocity").value = p.velocity; $("#simBenef").checked = p.benef; $("#simDevice").checked = p.device;
+  simulate();
+}
+
+/* ----------------------------------------------------------------------- render */
+function renderAll() {
+  renderDashboard(); renderClients(); renderTransactions(); renderImportHistory();
+}
+
+/* ------------------------------------------------------------------------ events */
+$$(".nav button").forEach((btn) => btn.addEventListener("click", () => navigate(btn.dataset.page)));
+$$("[data-go]").forEach((btn) => btn.addEventListener("click", () => navigate(btn.dataset.go)));
+$("#refreshBtn").addEventListener("click", () => refreshAll(false));
+$("#themeBtn").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = next;
+  localStorage.setItem("sentinel-theme", next);
+});
+$("#clientSearch").addEventListener("input", renderClients);
+$("#clientRegionFilter").addEventListener("change", renderClients);
+$("#txSearch").addEventListener("input", renderTransactions);
+$("#txLevelFilter").addEventListener("change", renderTransactions);
+$("#txRegionFilter").addEventListener("change", renderTransactions);
+$("#newClientBtn").addEventListener("click", () => openClientForm());
+$("#newTxBtn").addEventListener("click", openStandaloneTxForm);
+$("#csvFile").addEventListener("change", (e) => readFile(e.target.files[0]));
+$("#dropZone").addEventListener("click", () => $("#csvFile").click());
+$("#dropZone").addEventListener("dragover", (e) => { e.preventDefault(); $("#dropZone").classList.add("over"); });
+$("#dropZone").addEventListener("dragleave", () => $("#dropZone").classList.remove("over"));
+$("#dropZone").addEventListener("drop", (e) => {
+  e.preventDefault(); $("#dropZone").classList.remove("over");
+  readFile(e.dataTransfer.files[0]);
+});
+$("#analyzeBtn").addEventListener("click", analyzeImport);
+$("#clearImportBtn").addEventListener("click", resetImport);
+$("#simulateBtn").addEventListener("click", simulate);
+$$("[data-scenario]").forEach((btn) => btn.addEventListener("click", () => applyScenario(btn.dataset.scenario)));
+$("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeSheet(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSheet(); });
+$$("[data-api-link]").forEach((link) => link.addEventListener("click", (e) => {
+  if (state.demo || !state.online) { e.preventDefault(); toast("Disponible avec le serveur ou le lien Render.", "err"); }
+}));
+
+/* -------------------------------------------------------------------------- init */
+(function init() {
+  const saved = localStorage.getItem("sentinel-theme");
+  if (saved) document.documentElement.dataset.theme = saved;
+  navigate("dashboard");
+  fillRegionSelects();
+  if (state.demo) {
+    setOnline(false);
+    renderAll();
+    $("#statusText").textContent = "Démo statique";
+    $("#sideFoot").innerHTML = "<b>Démo statique</b><br>Le simulateur fonctionne. Pour enregistrer des données, utilisez le serveur local ou Render.";
+    return;
+  }
+  loadRegions().then(() => refreshAll(true));
+})();
 </script>
 </body>
 </html>

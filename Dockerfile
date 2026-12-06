@@ -20,6 +20,7 @@ RUN python train.py --trees 100 \
     && find /app -name '__pycache__' -type d -prune -exec rm -rf {} +
 
 RUN useradd --create-home --shell /usr/sbin/nologin sentinel \
+    && mkdir -p /app/data \
     && chown -R sentinel:sentinel /app
 USER sentinel
 

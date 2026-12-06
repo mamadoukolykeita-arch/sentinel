@@ -12,5 +12,11 @@ venv/
 model/*.joblib
 !model/.gitkeep
 
+# Base de données locale (clients, transactions) — jamais versionnée.
+data/
+*.db
+*.db-wal
+*.db-shm
+
 # Archives locales
 sentinel-projet*.zip

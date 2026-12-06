@@ -1,5 +1,9 @@
 # Déploiement de Sentinel — guide pas à pas
 
+L'application démarre avec une **base vide** (aucun faux client). Les données sont stockées
+dans un fichier SQLite (`data/sentinel.db` par défaut). Sur le plan gratuit Render, ce disque
+est **éphémère** : voir la section « Données » plus bas.
+
 Trois options, de la plus simple à la plus durable :
 
 | Option | Durée du lien | Machine allumée ? | Compte requis |
@@ -66,9 +70,21 @@ Dans Render → *Environment* :
 |---|---|---|
 | `ALLOWED_ORIGINS` | `https://mon-site.com` | Restreindre le CORS (`*` par défaut) |
 | `LOG_LEVEL` | `INFO` | Verbosité des logs |
+| `DATABASE_PATH` | `data/sentinel.db` | Emplacement de la base SQLite (facultatif) |
+| `SEED_DEMO` | `0` | `0` = base vide (défaut), `1` = jeu de démonstration |
 | `PORT` | injecté par Render | Ne pas y toucher |
 
-### 6. Domaine personnalisé (facultatif)
+### 6. Données sur Render (important)
+
+Sur le plan **gratuit**, le système de fichiers est réinitialisé à chaque redéploiement et à
+chaque réveil après mise en veille. Les clients et transactions sont donc **perdus**.
+
+Pour conserver les données :
+- télécharger régulièrement la sauvegarde `/api/export/backup.zip` ;
+- ou ajouter un **disque persistant** Render et pointer `DATABASE_PATH` dessus ;
+- ou migrer vers une base Postgres managée (plan payant).
+
+### 7. Domaine personnalisé (facultatif)
 Render → *Settings* → *Custom Domain* → suivre les instructions DNS (CNAME).
 Render fournit un certificat HTTPS automatique.
 
@@ -113,52 +129,66 @@ exposer le port `8000`, healthcheck `/api/health`.
 
 ## Tests après déploiement
 
-### Transaction normale
+### 1. Vérifier la santé et la base
 ```bash
-curl -X POST https://VOTRE-URL/api/predict \
-  -H "Content-Type: application/json" \
-  -d '{"amount":75000,"hour":14,"country":"Mali"}'
-```
-Attendu : `"level":"Normale"`, `"decision":"allow"`.
+curl https://VOTRE-URL/api/health
+# {"status":"ok", ..., "database":{"clients":0,"transactions":0}}
 
-### Transaction suspecte
-```bash
-curl -X POST https://VOTRE-URL/api/predict \
-  -H "Content-Type: application/json" \
-  -d '{"amount":1800000,"hour":22,"country":"France","new_beneficiary":true}'
+curl https://VOTRE-URL/api/regions
+# {"count":20,"regions":[...]}
 ```
-Attendu : `"level":"Suspecte"`, `"decision":"review"`.
+Au premier démarrage, `clients` et `transactions` doivent être à **0**.
 
-### Fraude probable
+### 2. Créer un client et une transaction (API)
 ```bash
-curl -X POST https://VOTRE-URL/api/predict \
+# Client
+curl -X POST https://VOTRE-URL/api/clients \
   -H "Content-Type: application/json" \
-  -d '{"amount":7500000,"hour":3,"country":"Pays sous surveillance",
+  -d '{"first_name":"Aminata","last_name":"Diarra","position":"Directrice",
+       "company":"Sahel Agro","salary":1850000,"phone":"+223 70 12 34 56",
+       "region":"Ségou","city":"Ségou"}'
+
+# Transaction critique (remplacer 1 par l'id du client)
+curl -X POST https://VOTRE-URL/api/clients/1/transactions \
+  -H "Content-Type: application/json" \
+  -d '{"amount":7500000,"hour":3,"region":"Gao","direction":"out",
        "new_beneficiary":true,"new_device":true,"tx_last_hour":5}'
 ```
-Attendu : `"level":"Critique"`, `"decision":"block"`, score ≥ 65.
+Attendu : la transaction est créée avec `"level":"Critique"` et un score ≥ 65.
 
-### Lot
+### 3. Tester le moteur de fraude seul
 ```bash
-curl -X POST https://VOTRE-URL/api/predict/batch \
+# Normale
+curl -X POST https://VOTRE-URL/api/predict \
   -H "Content-Type: application/json" \
-  -d '{"transactions":[{"amount":75000,"hour":14,"country":"Mali"},
-       {"amount":7500000,"hour":3,"country":"AE",
-        "new_beneficiary":true,"new_device":true,"tx_last_hour":5}]}'
+  -d '{"amount":75000,"hour":14,"region":"Bamako"}'
+# Suspecte (les indices s'additionnent)
+curl -X POST https://VOTRE-URL/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{"amount":1800000,"hour":22,"region":"Ségou","new_beneficiary":true}'
+# Critique
+curl -X POST https://VOTRE-URL/api/predict \
+  -H "Content-Type: application/json" \
+  -d '{"amount":7500000,"hour":3,"region":"Gao",
+       "new_beneficiary":true,"new_device":true,"tx_last_hour":5}'
 ```
+Attendu : `Normale`/`allow`, `Suspecte`/`review`, `Critique`/`block`.
 
-### Validation des entrées (doit renvoyer 422)
+### 4. Validation des entrées (doit renvoyer 422)
 ```bash
 curl -i -X POST https://VOTRE-URL/api/predict \
   -H "Content-Type: application/json" \
   -d '{"amount":-5,"hour":12}'
 ```
 
-### Interface
-- Tableau de bord : KPI non vides, flux qui bouge toutes les 4 s.
-- **Analyser** → bouton **Fraude évidente** → score proche de 100.
-- **Import CSV** → **Essayer un exemple** → 6 lignes, 3 critiques.
-- **Guide & API** → documentation intégrée.
+### 5. Vérifier l'interface
+- Le tableau de bord affiche **0 partout** sur une base neuve et ne bouge pas tout seul.
+- Cliquer sur **Actualiser** recharge l'affichage.
+- **Clients** → **Nouveau client** → enregistrer : la fiche apparaît.
+- Ouvrir la fiche → **+ Transaction** → vérifier le score et le niveau.
+- **Import CSV** → **Analyser le fichier** → l'aperçu s'affiche → **Confirmer l'import**.
+- **Simulateur** → **Scénario critique** → score proche de 100.
+- **Guide** → liste des régions et lien vers `/docs`.
 - `/docs` → Swagger interactif (bouton *Try it out*).
 
 ---
@@ -173,8 +203,11 @@ curl -i -X POST https://VOTRE-URL/api/predict \
 | Premier appel très lent | Veille du plan gratuit | Attendre ~60 s, ou passer au plan payant |
 | 502 / timeout au build | Plan gratuit 512 Mo | Réduire `--trees` dans le Dockerfile (ex. 80) |
 | CORS bloqué | `ALLOWED_ORIGINS` trop strict | Ajouter l'origine exacte, ou `*` pour tester |
-| Erreur 422 | Champ manquant/invalide | `amount ≥ 0`, `hour` entre 0 et 23, pays reconnu |
+| Erreur 422 | Champ manquant/invalide | `amount ≥ 0`, `hour` entre 0 et 23, région du Mali |
 | `413` sur un CSV | Fichier trop gros | Limiter à 5 000 lignes |
+| Données perdues après redéploiement | Disque Render gratuit éphémère | Export ZIP, disque persistant ou Postgres |
+| Compteurs non remis à zéro | Ancienne base conservée | Supprimer `data/sentinel.db` puis relancer (`SEED_DEMO=0`) |
+| Région remplacée par Bamako | Orthographe inconnue | Utiliser une région de `/api/regions` |
 
 Logs utiles :
 - Render → onglet **Logs**.
@@ -187,9 +220,11 @@ Logs utiles :
 - [ ] Dépôt GitHub à jour, tests locaux verts (`pytest -q`).
 - [ ] `render.yaml` présent à la racine.
 - [ ] Service Render créé, build réussi.
-- [ ] `/api/health` renvoie `status: ok`.
+- [ ] `/api/health` renvoie `status: ok` et `database.clients = 0`.
+- [ ] `/api/regions` renvoie les 20 régions du Mali.
 - [ ] `/api/model` renvoie les métriques.
-- [ ] Interface : badge **API connectée**.
-- [ ] Les 3 scénarios de test donnent les niveaux attendus.
-- [ ] Import CSV fonctionne.
+- [ ] Interface : badge **API connectée**, bouton **Actualiser** fonctionnel, aucun rafraîchissement auto.
+- [ ] Création d'un client + transaction + réalisation OK.
+- [ ] Les 3 scénarios du simulateur donnent les niveaux attendus.
+- [ ] Import CSV : aperçu puis confirmation, doublons ignorés.
 - [ ] URL ajoutée dans le README et partagée.
