@@ -7,7 +7,6 @@ services:
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
-      - key: PORT
-        value: "8000"
+      # Ne pas définir PORT : Render l'injecte et le Dockerfile l'utilise déjà.
       - key: LOG_LEVEL
         value: INFO
