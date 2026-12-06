@@ -10,10 +10,13 @@ règles métier auditables + **Random Forest** + **Isolation Forest** (scikit-le
 
 | Quoi | Adresse |
 |---|---|
-| Application complète (Machine Learning) | _URL Render — voir [`DEPLOIEMENT.md`](DEPLOIEMENT.md)_ |
+| Application complète (Machine Learning) | [Déployer sur Render en 1 clic](https://render.com/deploy?repo=https://github.com/mamadoukolykeita-arch/sentinel) — Render génère l'URL permanente |
 | Démo statique (GitHub Pages, règles locales) | https://mamadoukolykeita-arch.github.io/sentinel/ |
 | Code source | https://github.com/mamadoukolykeita-arch/sentinel |
 | Documentation API (Swagger) | `<URL-de-l'app>/docs` |
+
+> Pour un lien public **immédiat** sans compte, voir la section
+> [« Lien public temporaire »](DEPLOIEMENT.md#b-lien-public-immédiat-sans-compte-temporaire).
 
 ## Fonctionnalités
 
