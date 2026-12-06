@@ -938,12 +938,16 @@ function localScore(input) {
   if (input.new_device) factors.push({ label: "Nouvel appareil", points: 10 });
   if (input.tx_last_hour > 3) factors.push({ label: "Fréquence anormale", points: 20 });
   const rules = Math.min(100, factors.reduce((s, f) => s + f.points, 0));
-  const score = Math.round(rules * 0.5 * 10) / 10;
+  // Estimation locale : le mode statique n'a pas le modèle Random Forest.
+  // On approche son comportement avec une probabilité dérivée des règles.
+  const ml = Math.min(1, (rules / 100) * 1.05);
+  const anomaly = rules >= 60;
+  const score = Math.round(Math.min(100, rules * 0.5 + ml * 100 * 0.5 + (anomaly ? 5 : 0)) * 10) / 10;
   const level = score >= 65 ? "Critique" : score >= 35 ? "Suspecte" : "Normale";
   return {
-    score, level, rules_score: rules, ml_probability: null, anomaly: false,
+    score, level, rules_score: rules, ml_probability: ml, anomaly,
     decision: level === "Critique" ? "block" : level === "Suspecte" ? "review" : "allow",
-    factors, breakdown: { rules: Math.round(rules * 0.5 * 10) / 10, ml: 0, anomaly: 0 },
+    factors, breakdown: { rules: Math.round(rules * 0.5 * 10) / 10, ml: Math.round(ml * 100 * 0.5 * 10) / 10, anomaly: anomaly ? 5 : 0 },
     reasons: factors.map((f) => `${f.label} (+${f.points})`),
     recommendation: level === "Critique" ? "Bloquer et contacter le client." : level === "Suspecte" ? "Vérification manuelle requise." : "Valider automatiquement.",
   };
@@ -978,7 +982,7 @@ async function simulate() {
       <div style="flex:1"><span class="badge ${cls}">${esc(result.level)}</span>
         <div class="stat-line"><span>Décision</span><b>${esc(result.decision)}</b></div>
         <div class="stat-line"><span>Règles métier</span><b>${Number(result.rules_score || 0)}/100</b></div>
-        <div class="stat-line"><span>Probabilité ML</span><b>${result.ml_probability != null ? (Number(result.ml_probability) * 100).toFixed(1) + " %" : "non disponible"}</b></div>
+        <div class="stat-line"><span>${result.offline ? "Estimation locale" : "Probabilité ML"}</span><b>${result.ml_probability != null ? (Number(result.ml_probability) * 100).toFixed(1) + " %" : "non disponible"}</b></div>
         <div class="stat-line"><span>Profil atypique</span><b>${result.anomaly ? "oui" : "non"}</b></div>
       </div>
     </div>
